@@ -28,8 +28,13 @@ import org.dpp.tradelab.user.exception.OidcAuthenticationException
 import org.dpp.tradelab.user.exception.UserNotFoundException
 import org.dpp.tradelab.user.exception.UserNotActiveException
 import org.dpp.tradelab.user.exception.UserSettingsNotFoundException
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.security.access.AccessDeniedException
+import org.springframework.security.core.AuthenticationException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -38,6 +43,8 @@ data class ErrorResponse(val status: Int, val error: String, val details: List<S
 
 @ControllerAdvice
 class GlobalExceptionHandler {
+
+    private val log = LoggerFactory.getLogger(GlobalExceptionHandler::class.java)
 
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun handleValidation(ex: MethodArgumentNotValidException): ResponseEntity<ErrorResponse> {
@@ -193,4 +200,27 @@ class GlobalExceptionHandler {
     fun handlePortfolioBalanceUnavailable(ex: PortfolioBalanceUnavailableException): ResponseEntity<ErrorResponse> =
         ResponseEntity.status(HttpStatus.BAD_GATEWAY)
             .body(ErrorResponse(502, "Balance data unavailable", listOf(ex.message ?: "Could not load portfolio. Balance data unavailable.")))
+
+    // ── Catch-all ─────────────────────────────────────────────────────────────
+
+    @ExceptionHandler(Exception::class)
+    fun handleUnexpected(ex: Exception): ResponseEntity<ErrorResponse> {
+        if (ex is AccessDeniedException || ex is AuthenticationException) throw ex
+
+        if (ex is org.springframework.web.ErrorResponse) {
+            return framework(ex.statusCode, ex.body.detail)
+        }
+        if (ex is HttpMessageNotReadableException) {
+            return framework(HttpStatus.BAD_REQUEST, "Malformed request body.")
+        }
+
+        log.error("Unhandled exception", ex)
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(ErrorResponse(500, "Internal server error", listOf("An unexpected error occurred.")))
+    }
+
+    private fun framework(status: HttpStatusCode, detail: String?): ResponseEntity<ErrorResponse> {
+        val reason = HttpStatus.resolve(status.value())?.reasonPhrase ?: "Error"
+        return ResponseEntity.status(status).body(ErrorResponse(status.value(), reason, listOf(detail ?: reason)))
+    }
 }

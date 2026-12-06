@@ -321,6 +321,8 @@ Each domain owns exactly one OpenAPI 3.0.3 contract file at `services/contract/{
 - One `GlobalExceptionHandler` (`@ControllerAdvice`) lives at the root package (`org.dpp.tradelab`) and handles exceptions from all domains consistently.
 - Typed domain exception classes live in `{domain}.exception` (e.g. `UserNotFoundException`, `DuplicateEmailException`).
 - JPA/Hibernate exceptions must never propagate to the controller — catch and rethrow as domain exceptions in the service layer.
+- `GlobalExceptionHandler` has a catch-all `@ExceptionHandler(Exception::class)` that logs the exception and returns a sanitized `500` (`"Internal server error"`) — internal exception messages are never returned to clients. Spring MVC client errors (`ErrorResponse` exceptions, unreadable bodies) keep their 4xx status; Spring Security exceptions are rethrown.
+- Services validate pagination inputs (`page >= 0`, `1 <= size <= max`) with `require` before building a `PageRequest`.
 
 ---
 

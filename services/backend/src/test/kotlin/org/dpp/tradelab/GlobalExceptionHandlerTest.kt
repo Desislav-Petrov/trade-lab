@@ -13,7 +13,13 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
@@ -38,6 +44,25 @@ class SessionPersistenceTestController {
     fun trigger(): String {
         throw SessionPersistenceException()
     }
+}
+
+@RestController
+class UnexpectedErrorTestController {
+    @GetMapping("/test/unexpected-illegal-state")
+    fun illegalState(): String {
+        throw IllegalStateException("internal secret: balance of account 123 would be negative")
+    }
+
+    @GetMapping("/test/unexpected-runtime")
+    fun runtime(): String {
+        throw RuntimeException("jdbc:h2:file:./data/tradelab connection refused")
+    }
+
+    @GetMapping("/test/required-param")
+    fun requiredParam(@RequestParam value: String): String = value
+
+    @PostMapping("/test/json-body")
+    fun jsonBody(@RequestBody body: Map<String, String>): Map<String, String> = body
 }
 
 @SpringBootTest
@@ -69,6 +94,41 @@ class GlobalExceptionHandlerTest(@Autowired val mockMvc: MockMvc) : FunSpec() {
                 .andExpect(status().isInternalServerError)
                 .andExpect(jsonPath("\$.status").value(500))
                 .andExpect(jsonPath("\$.error").value("Assistant persistence error"))
+        }
+
+        test("handleUnexpected_illegalStateException_returnsSanitized500WithoutLeakingMessage") {
+            mockMvc.perform(get("/test/unexpected-illegal-state"))
+                .andExpect(status().isInternalServerError)
+                .andExpect(jsonPath("\$.status").value(500))
+                .andExpect(jsonPath("\$.error").value("Internal server error"))
+                .andExpect(jsonPath("\$.details[0]").value("An unexpected error occurred."))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("secret"))))
+        }
+
+        test("handleUnexpected_runtimeException_returnsSanitized500WithoutLeakingMessage") {
+            mockMvc.perform(get("/test/unexpected-runtime"))
+                .andExpect(status().isInternalServerError)
+                .andExpect(jsonPath("\$.error").value("Internal server error"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("jdbc"))))
+        }
+
+        test("handleUnexpected_missingRequestParameter_returns400NotCatchAll500") {
+            mockMvc.perform(get("/test/required-param"))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("\$.status").value(400))
+                .andExpect(jsonPath("\$.error").value("Bad Request"))
+        }
+
+        test("handleUnexpected_unsupportedHttpMethod_returns405NotCatchAll500") {
+            mockMvc.perform(post("/test/required-param"))
+                .andExpect(status().isMethodNotAllowed)
+                .andExpect(jsonPath("\$.status").value(405))
+        }
+
+        test("handleUnexpected_malformedJsonBody_returns400NotCatchAll500") {
+            mockMvc.perform(post("/test/json-body").contentType(MediaType.APPLICATION_JSON).content("{not json"))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("\$.status").value(400))
         }
     }
 }

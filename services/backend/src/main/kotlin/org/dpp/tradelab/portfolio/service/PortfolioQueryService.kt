@@ -189,7 +189,10 @@ class PortfolioQueryService(
 
     @Transactional(readOnly = true)
     fun getFillHistory(userId: UUID, accountId: UUID, page: Int, size: Int): FillHistoryPage {
-        val pageable = PageRequest.of(page, size.coerceAtMost(100))
+        require(page >= 0) { "page must be greater than or equal to 0" }
+        require(size in 1..MAX_FILL_PAGE_SIZE) { "size must be between 1 and $MAX_FILL_PAGE_SIZE" }
+
+        val pageable = PageRequest.of(page, size)
         val fillPage = positionFillRepository.findByUserIdAndAccountIdOrderByFilledAtAsc(
             userId = userId,
             accountId = accountId,
@@ -254,5 +257,9 @@ class PortfolioQueryService(
             stockBreakdown = stockBreakdown,
             unrealisedPnLContribution = unrealisedPnLContribution
         )
+    }
+
+    private companion object {
+        const val MAX_FILL_PAGE_SIZE = 100
     }
 }
