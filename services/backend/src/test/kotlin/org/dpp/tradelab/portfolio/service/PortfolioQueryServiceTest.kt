@@ -23,14 +23,10 @@ import org.dpp.tradelab.portfolio.model.PositionFill
 import org.dpp.tradelab.portfolio.repository.PositionFillRepository
 import org.dpp.tradelab.portfolio.repository.PositionRepository
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
-import org.springframework.data.domain.Pageable
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
@@ -257,19 +253,25 @@ class PortfolioQueryServiceTest : FunSpec({
         result.fills["MSFT"] shouldBe listOf(second)
     }
 
-    test("getFillHistory_sizeGreaterThan100_capsPageRequestSize") {
-        whenever(positionFillRepository.findByUserIdAndAccountIdOrderByFilledAtAsc(any(), any(), any()))
-            .thenReturn(PageImpl(emptyList(), PageRequest.of(0, 100), 0))
+    test("getFillHistory_negativePage_throwsIllegalArgumentException") {
+        shouldThrow<IllegalArgumentException> {
+            service.getFillHistory(userId, accountId, page = -1, size = 25)
+        }
+    }
 
-        service.getFillHistory(userId, accountId, page = 0, size = 250)
+    test("getFillHistory_sizeGreaterThan100_throwsIllegalArgumentException") {
+        shouldThrow<IllegalArgumentException> {
+            service.getFillHistory(userId, accountId, page = 0, size = 101)
+        }
+    }
 
-        val captor = argumentCaptor<Pageable>()
-        verify(positionFillRepository).findByUserIdAndAccountIdOrderByFilledAtAsc(
-            eq(userId),
-            eq(accountId),
-            captor.capture()
-        )
-        captor.firstValue.pageSize shouldBe 100
+    test("getFillHistory_sizeZeroOrNegative_throwsIllegalArgumentException") {
+        shouldThrow<IllegalArgumentException> {
+            service.getFillHistory(userId, accountId, page = 0, size = 0)
+        }
+        shouldThrow<IllegalArgumentException> {
+            service.getFillHistory(userId, accountId, page = 0, size = -5)
+        }
     }
 
     test("getFillHistory_noFills_returnsEmptyMapWithMetadata") {
