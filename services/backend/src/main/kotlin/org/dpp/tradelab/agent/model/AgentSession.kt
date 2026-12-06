@@ -26,8 +26,7 @@ import java.util.UUID
 class AgentSession(
     @Id
     @Column(name = "id", nullable = false, updatable = false)
-    @get:JvmName("getIdValue")
-    val id: UUID,
+    private val id: UUID,
 
     @Column(name = "app_name", nullable = false, updatable = false)
     val appName: String,

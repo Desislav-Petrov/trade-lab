@@ -27,8 +27,7 @@ import java.util.UUID
 class UserSettings(
     @Id
     @Column(nullable = false, updatable = false)
-    @get:JvmName("getIdValue")
-    val id: UUID,
+    private val id: UUID,
 
     @Column(name = "user_id", nullable = false, unique = true, updatable = false)
     val userId: UUID,

@@ -5,7 +5,7 @@ Paper trading platform
 
 ### Prerequisites
 
-- JDK 21 or above
+- JDK 25 or above
 
 ### Start
 

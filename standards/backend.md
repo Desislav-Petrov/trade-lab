@@ -5,14 +5,14 @@
 | Concern | Choice |
 |---|---|
 | Language | Kotlin |
-| JDK | 21 |
+| JDK | 25 |
 | Framework | Spring Boot `4.1.0` |
 | ORM | Hibernate (via Spring Data JPA) |
 | Database | H2 file-based (local dev / test) · PostgreSQL (production) |
 | Unit testing | KoTest + Mockito (`mockito-kotlin`) |
 | Build | Gradle (Kotlin DSL — `build.gradle.kts`) |
 | API | REST over HTTP (JSON by default; streaming such as SSE when the contract requires it) |
-| Minimum JDK | 21 |
+| Minimum JDK | 25 |
 
 Dependency versions for Kotlin, Hibernate, and Spring Framework are managed by the Spring Boot BOM — do not declare them manually unless overriding.
 
@@ -157,6 +157,7 @@ Activate with: `SPRING_PROFILES_ACTIVE=prod`.
 
 - Entity classes in `{domain}.model`, annotated `@Entity`.
 - Entity classes are plain `class` — **never `data class`**.
+- The `id` constructor property is `private val id: UUID` and exposed through `override fun getId()` (from `Persistable`). Do not use `@get:JvmName` to avoid the accessor clash — Kotlin 2.3 rejects it. Kotlin callers still read `entity.id`.
 - Primary keys: `UUID`, pre-assigned by the service layer via `UUID.randomUUID()` before entity construction. **Do not use `@GeneratedValue`.**
 - All entity classes implement `org.springframework.data.domain.Persistable<UUID>` with a `@Transient _isNew: Boolean = true` flag. This forces Spring Data to call `EntityManager.persist()` (INSERT) instead of `merge()` (UPDATE then INSERT) for new entities with a pre-assigned id.
 - `equals` and `hashCode` are implemented manually based on `id` only.
@@ -176,7 +177,7 @@ Activate with: `SPRING_PROFILES_ACTIVE=prod`.
 class Thing(
     @Id
     @Column(nullable = false, updatable = false)
-    val id: UUID,
+    private val id: UUID,
 
     // ... other fields ...
 
