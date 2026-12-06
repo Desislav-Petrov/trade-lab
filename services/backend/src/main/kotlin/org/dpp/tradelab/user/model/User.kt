@@ -23,8 +23,8 @@ import java.util.UUID
  * which issues a stale UPDATE before the INSERT and throws StaleObjectStateException.
  *
  * [_isNew] is annotated [@Transient][Transient] so JPA ignores it, and the
- * property getter is renamed via [@get:JvmName] so that the explicit
- * [getId] override does not clash with the Kotlin-generated property accessor.
+ * [id] is a private constructor property so that the explicit [getId] override
+ * does not clash with a Kotlin-generated property accessor.
  *
  * [settings] is a non-persisted convenience field populated by the service layer
  * after loading the [User] — it carries the associated [UserSettings] for
@@ -35,8 +35,7 @@ import java.util.UUID
 class User(
     @Id
     @Column(nullable = false, updatable = false)
-    @get:JvmName("getIdValue")
-    val id: UUID,
+    private val id: UUID,
 
     @Column(nullable = false)
     val firstName: String,

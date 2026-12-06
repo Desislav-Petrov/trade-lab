@@ -12,7 +12,6 @@ import org.springframework.data.domain.Persistable
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
-import kotlin.jvm.JvmName
 
 @Entity
 @Table(
@@ -27,8 +26,7 @@ import kotlin.jvm.JvmName
 class PositionFill(
     @field:Id
     @field:Column(nullable = false, updatable = false)
-    @get:JvmName("getPositionFillId")
-    val id: UUID,
+    private val id: UUID,
 
     @Column(nullable = false, updatable = false)
     val userId: UUID,

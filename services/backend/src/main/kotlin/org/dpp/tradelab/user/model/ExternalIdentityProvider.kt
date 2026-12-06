@@ -15,9 +15,9 @@ import java.util.UUID
  * Maps an external identity provider account to a platform User.
  * Created on first OIDC authentication with a provider.
  *
- * @get:JvmName renames the Kotlin-generated property accessor so that the
- * explicit getId() override (required by Persistable) does not clash with it
- * at the JVM level. This mirrors the same pattern used on User.kt.
+ * [id] is a private constructor property so that no Kotlin-generated accessor
+ * clashes with the explicit getId() override (required by Persistable) at the
+ * JVM level. This mirrors the same pattern used on User.kt.
  *
  * See decisions/2026-07-26-external-identity-provider-constraints.md for
  * unique constraint rationale.
@@ -33,8 +33,7 @@ import java.util.UUID
 class ExternalIdentityProvider(
     @Id
     @Column(nullable = false, updatable = false)
-    @get:JvmName("getIdValue")
-    val id: UUID,
+    private val id: UUID,
 
     @Column(nullable = false, updatable = false)
     val userId: UUID,
