@@ -19,6 +19,7 @@ import org.dpp.tradelab.stocktrading.model.OrderStatus
 import org.dpp.tradelab.stocktrading.model.OrderType
 import org.dpp.tradelab.stocktrading.repository.OrderRepository
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
@@ -208,7 +209,14 @@ class StockTradingService(
             status = OrderStatus.PENDING,
             priceSnapshot = priceSnapshot
         )
-        orderRepository.save(order)
+        try {
+            orderRepository.save(order)
+            // Flush now so a unique-constraint violation on idempotencyKey surfaces here, not at commit.
+            orderRepository.flush()
+        } catch (ex: DataIntegrityViolationException) {
+            // Lost the race against a concurrent request carrying the same idempotency key.
+            throw DuplicateIdempotencyKeyException(idempotencyKey)
+        }
         return order
     }
 

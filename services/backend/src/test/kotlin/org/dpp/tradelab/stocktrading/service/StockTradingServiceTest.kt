@@ -32,6 +32,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.dao.DataIntegrityViolationException
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -516,5 +517,49 @@ class StockTradingServiceTest : FunSpec({
             )
         }
         verify(orderRepository, never()).save(any())
+    }
+
+    test("placeOrder_duplicateKeyRaceOnBuy_throwsDuplicateIdempotencyKeyException") {
+        whenever(marketDataApi.isTickerSupported(ticker)).thenReturn(true)
+        whenever(ledgerAccountApi.getAccount(accountId)).thenReturn(activeAccountSummary())
+        whenever(orderRepository.existsByIdempotencyKey(idempotencyKey)).thenReturn(false)
+        whenever(orderRepository.flush()).thenThrow(DataIntegrityViolationException("duplicate idempotency_key"))
+
+        shouldThrow<DuplicateIdempotencyKeyException> {
+            service.placeOrder(
+                idempotencyKey = idempotencyKey,
+                accountId = accountId,
+                userId = userId,
+                ticker = ticker,
+                quantity = quantity,
+                orderType = OrderType.MARKET,
+                priceSnapshot = priceSnapshot,
+                side = OrderSide.BUY
+            )
+        }
+        verify(ledgerApi, never()).recordTransaction(any(), any(), any(), any(), any(), any(), anyOrNull(), anyOrNull())
+        verify(eventPublisher, never()).publishEvent(any<Any>())
+    }
+
+    test("placeOrder_duplicateKeyRaceOnSell_throwsDuplicateIdempotencyKeyException") {
+        whenever(marketDataApi.isTickerSupported(ticker)).thenReturn(true)
+        whenever(ledgerAccountApi.getAccount(accountId)).thenReturn(activeAccountSummary())
+        whenever(orderRepository.existsByIdempotencyKey(idempotencyKey)).thenReturn(false)
+        whenever(orderRepository.flush()).thenThrow(DataIntegrityViolationException("duplicate idempotency_key"))
+
+        shouldThrow<DuplicateIdempotencyKeyException> {
+            service.placeOrder(
+                idempotencyKey = idempotencyKey,
+                accountId = accountId,
+                userId = userId,
+                ticker = ticker,
+                quantity = quantity,
+                orderType = OrderType.MARKET,
+                priceSnapshot = priceSnapshot,
+                side = OrderSide.SELL
+            )
+        }
+        verify(ledgerApi, never()).recordTransaction(any(), any(), any(), any(), any(), any(), anyOrNull(), anyOrNull())
+        verify(eventPublisher, never()).publishEvent(any<Any>())
     }
 })
