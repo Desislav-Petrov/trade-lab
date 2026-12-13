@@ -11,6 +11,7 @@ import org.dpp.tradelab.stocktrading.model.OrderType
 import org.springframework.boot.jpa.test.autoconfigure.AutoConfigureTestEntityManager
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.util.UUID
@@ -64,6 +65,17 @@ class OrderRepositoryTest(
             val order2 = buildOrder(idempotencyKey)
             shouldThrow<Exception> {
                 em.persistAndFlush(order2)
+            }
+        }
+
+        it("saveAndFlushDuplicateIdempotencyKey_throwsDataIntegrityViolationException") {
+            val idempotencyKey = UUID.randomUUID()
+            repository.save(buildOrder(idempotencyKey))
+            repository.flush()
+
+            repository.save(buildOrder(idempotencyKey))
+            shouldThrow<DataIntegrityViolationException> {
+                repository.flush()
             }
         }
 
