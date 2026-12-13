@@ -74,9 +74,9 @@ User clicks the assistant widget and sends a message.
 - Trade-fill / price history in the assistant — the Portfolio Analyst's only tool is holdings; it cannot read the fill history (`GET /api/v1/portfolio/fills`) or Advanced Insights data.
 - Durable **verbatim** conversation history — only a condensed user-scoped summary persists; the turn-by-turn transcript is lost on frontend reload and backend restart.
 - Tracking, listing, or browsing multiple conversations — there is exactly one active conversation per user, and previous conversations are unreachable once a new one starts.
-- Any sub-agent other than the Portfolio Analyst.
+- Sub-agent journeys other than the Portfolio Analyst's read-only analysis — trade execution and portfolio rebalancing are separate use cases (`domain/usecases/execute-trades-via-assistant`, `domain/usecases/rebalance-portfolio-via-assistant`).
 - Voice, audio, image, or file input (no ADK BIDI/live streaming).
 - Cross-account or multi-account reasoning within a single conversation — a single `accountId` is carried per conversation and the holdings tool is scoped to it.
-- Changing settings or any state mutation from the assistant **other than placing stock orders**. Placing buy/sell orders through the assistant is a separate journey covered by `domain/usecases/execute-trades-via-assistant` and the Trade Executor sub-agent; this use case covers only the read-only Portfolio Analyst experience.
+- Changing settings or any state mutation from the assistant **other than placing stock orders**. Placing buy/sell orders through the assistant is a separate journey covered by `domain/usecases/execute-trades-via-assistant` and the Trade Executor sub-agent; this use case covers only the read-only Portfolio Analyst experience. Portfolio rebalancing via the assistant is covered by `domain/usecases/rebalance-portfolio-via-assistant`.
 - Authentication or account selection UI inside the popup — the widget relies on the existing session and the selected account in frontend state.
 - Invalidating or refreshing the cached greeting name when the user changes their profile name — staleness is accepted in this iteration (see `decisions/2026-10-17-agent-personalised-name-greeting.md`).
