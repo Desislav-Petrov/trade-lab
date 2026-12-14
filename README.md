@@ -227,13 +227,13 @@ migrations externally (e.g. Flyway / Liquibase) before starting the app.
 
 | Setting | Env Variable | Default | Description |
 |---|---|---|---|
-| JWT signing secret | `JWT_SECRET` | `dev-only-secret-change-me-in-production-32c` | Secret used to sign and verify JWTs. **Must** be changed to a strong random value in production. |
-| Google OAuth2 client ID | `GOOGLE_CLIENT_ID` | `not-configured` | Google OAuth2 client ID for OIDC login. OAuth2 login is disabled until a real value is supplied. |
-| Google OAuth2 client secret | `GOOGLE_CLIENT_SECRET` | `not-configured` | Google OAuth2 client secret. See [Google Cloud Console](https://console.cloud.google.com/). |
-| GitHub OAuth2 client ID | `GITHUB_CLIENT_ID` | `not-configured` | GitHub OAuth2 client ID for social login. |
-| GitHub OAuth2 client secret | `GITHUB_CLIENT_SECRET` | `not-configured` | GitHub OAuth2 client secret. |
-| Finnhub API key | `FINNHUB_API_KEY` | *(none)* | API key for Finnhub market data. Supply a real key for meaningful data. |
-| Gemini / Google API key | `GOOGLE_API_KEY` or `GEMINI_API_KEY` | *(none)* | API key used by the AI assistant backend. Set one of these environment variables; no key is hard-coded in the app. |
+| JWT signing secret | `JWT_SECRET` | *(required)* | Secret used to sign and verify JWTs (at least 32 characters). The application fails to start if unset. |
+| Google OAuth2 client ID | `GOOGLE_CLIENT_ID` | *(required)* | Google OAuth2 client ID for OIDC login. The application fails to start if unset. |
+| Google OAuth2 client secret | `GOOGLE_CLIENT_SECRET` | *(required)* | Google OAuth2 client secret. The application fails to start if unset. See [Google Cloud Console](https://console.cloud.google.com/). |
+| GitHub OAuth2 client ID | `GITHUB_CLIENT_ID` | *(required)* | GitHub OAuth2 client ID for social login. The application fails to start if unset. |
+| GitHub OAuth2 client secret | `GITHUB_CLIENT_SECRET` | *(required)* | GitHub OAuth2 client secret. The application fails to start if unset. |
+| Finnhub API key | `FINNHUB_API_KEY` | *(required)* | API key for Finnhub market data. The application fails to start if unset or blank. |
+| Gemini / Google API key | `GOOGLE_API_KEY` or `GEMINI_API_KEY` | *(required)* | API key used by the AI assistant backend. Set one of these environment variables; the application fails to start if neither is set. |
 | Gemini model | `GEMINI_MODEL` | *(none)* | Gemini model name used by the AI assistant backend (for example `gemini-2.5-flash`). |
 | Frontend allowed origins (CORS/WebSocket) | `FRONTEND_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated list of browser origins the backend permits for CORS and the WebSocket handshake. Defaults to both `localhost` and `127.0.0.1` on the dev port. Falls back to `FRONTEND_ORIGIN` if set. Set to the production frontend URL(s) in production. |
 | Frontend origin (OAuth2 redirects) | `FRONTEND_ORIGIN` | `http://localhost:5173` | Single canonical origin the backend redirects to after OAuth2 login. Also used as the CORS fallback when `FRONTEND_ORIGINS` is unset. |
@@ -251,13 +251,14 @@ migrations externally (e.g. Flyway / Liquibase) before starting the app.
 |---|---|---|
 | `BACKEND_VERSION` | `latest` | Docker image tag for the backend container. Use a specific version (e.g. `1.0.0`) in production. |
 | `FRONTEND_VERSION` | `latest` | Docker image tag for the frontend container. |
-| `GOOGLE_CLIENT_ID` | *(none)* | Passed into the backend container for Google OAuth2. |
-| `GOOGLE_CLIENT_SECRET` | *(none)* | Passed into the backend container for Google OAuth2. |
-| `GOOGLE_API_KEY` | *(none)* | Optional AI assistant API key passed into the backend container. You may set `GEMINI_API_KEY` instead. |
-| `GEMINI_API_KEY` | *(none)* | Optional alias for the AI assistant API key passed into the backend container. |
-| `GEMINI_MODEL` | *(none)* | Gemini model name passed into the backend container for the AI assistant backend. |
-| `GITHUB_CLIENT_ID` | *(none)* | Passed into the backend container for GitHub OAuth2. |
-| `GITHUB_CLIENT_SECRET` | *(none)* | Passed into the backend container for GitHub OAuth2. |
+| `JWT_SECRET` | *(required)* | Passed into the backend container. `docker compose` refuses to run if unset. |
+| `GOOGLE_CLIENT_ID` | *(required)* | Passed into the backend container for Google OAuth2. |
+| `GOOGLE_CLIENT_SECRET` | *(required)* | Passed into the backend container for Google OAuth2. |
+| `GOOGLE_API_KEY` | *(required)* | AI assistant API key passed into the backend container. |
+| `FINNHUB_API_KEY` | *(required)* | Finnhub API key passed into the backend container. |
+| `GEMINI_MODEL` | *(required)* | Gemini model name passed into the backend container for the AI assistant backend. |
+| `GITHUB_CLIENT_ID` | *(required)* | Passed into the backend container for GitHub OAuth2. |
+| `GITHUB_CLIENT_SECRET` | *(required)* | Passed into the backend container for GitHub OAuth2. |
 
 ### Frontend (`services/front-end/.env.development`)
 
