@@ -2,6 +2,8 @@ package org.dpp.tradelab.agent.tool
 
 import com.google.adk.tools.FunctionTool
 import com.google.adk.tools.ToolContext
+import com.fasterxml.jackson.annotation.JsonCreator
+import com.fasterxml.jackson.annotation.JsonProperty
 import org.dpp.tradelab.agent.exception.InsufficientHoldingsForRecommendationException
 import org.dpp.tradelab.agent.exception.InvalidTargetAllocationException
 import org.dpp.tradelab.agent.service.RebalanceProposalService.AllocationMode
@@ -15,7 +17,10 @@ import java.util.Locale
 
 @Component
 class ResolveTargetAllocationTool(private val allocations: TargetAllocationService) {
-    data class WeightInput(val ticker: String, val percent: String)
+    data class WeightInput @JsonCreator constructor(
+        @JsonProperty("ticker") val ticker: String,
+        @JsonProperty("percent") val percent: String
+    )
     data class WeightResult(val ticker: String, val weight: String)
     data class Error(val type: String, val message: String)
     data class Result(

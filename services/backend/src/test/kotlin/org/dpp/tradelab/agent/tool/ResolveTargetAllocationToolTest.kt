@@ -86,6 +86,18 @@ class ResolveTargetAllocationToolTest : FunSpec({
         tool.resolveTargetAllocation(context(), "unknown", null).error?.type shouldBe "unsupported_allocation_mode"
     }
 
+    test("asFunctionTool_structuredInput_isConverted") {
+        whenever(allocations.resolveUserSpecified(any())).thenReturn(
+            ResolvedAllocation(AllocationMode.USER_SPECIFIED, listOf(TargetWeight("A", BigDecimal.ONE)))
+        )
+        val result = tool.asFunctionTool().runAsync(mapOf(
+            "allocationMode" to "USER_SPECIFIED",
+            "weights" to listOf(mapOf("ticker" to "A", "percent" to "100"))
+        ), context()).blockingGet()
+        result["status"] shouldBe "ok"
+        verify(allocations).resolveUserSpecified(listOf(TargetAllocationService.UserWeight("A", BigDecimal("100"))))
+    }
+
     test("resolveTargetAllocation_unparseablePercent_passesIncompleteWeight") {
         doThrow(InvalidTargetAllocationException(Violation.INCOMPLETE_ALLOCATION, "Incomplete allocation."))
             .whenever(allocations).resolveUserSpecified(any())
