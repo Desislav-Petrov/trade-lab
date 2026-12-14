@@ -2,6 +2,7 @@ package org.dpp.tradelab.agent.tool
 
 import com.google.adk.tools.FunctionTool
 import com.google.adk.tools.ToolContext
+import org.dpp.tradelab.agent.service.RebalanceProposalService
 import org.dpp.tradelab.agent.service.TradeOrderInput
 import org.dpp.tradelab.agent.service.TradeProposalService
 import org.springframework.stereotype.Component
@@ -10,7 +11,8 @@ import java.util.UUID
 
 @Component
 class ProposeTradesTool(
-    private val tradeProposalService: TradeProposalService
+    private val tradeProposalService: TradeProposalService,
+    private val rebalanceProposalService: RebalanceProposalService
 ) {
     fun asFunctionTool(): FunctionTool = FunctionTool.create(this, "proposeTrades")
 
@@ -57,6 +59,7 @@ class ProposeTradesTool(
             accountId = scope.accountId,
             orders = validOrders
         )
+        rebalanceProposalService.supersedePending(toolContext.state())
         return Result(
             status = "proposed",
             proposalId = proposal.proposalId,

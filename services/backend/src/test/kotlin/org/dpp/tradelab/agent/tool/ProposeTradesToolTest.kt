@@ -14,12 +14,21 @@ import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
 import org.dpp.tradelab.agent.service.TradeOrderInput
 import org.dpp.tradelab.agent.service.TradeProposalService
+import org.dpp.tradelab.agent.service.RebalanceProposalService
+import org.dpp.tradelab.agent.service.RebalanceProposalService.AllocationMode
+import org.dpp.tradelab.agent.service.RebalanceProposalService.CashTreatment
+import org.dpp.tradelab.agent.service.RebalanceProposalService.RebalanceProposal
+import org.dpp.tradelab.agent.service.RebalanceProposalService.RebalanceStatus
+import org.dpp.tradelab.agent.service.RebalanceProposalService.TargetWeight
 import org.mockito.kotlin.mock
+import java.math.BigDecimal
+import java.time.Instant
 import java.util.UUID
 
 class ProposeTradesToolTest : FunSpec({
     val proposalService = TradeProposalService()
-    val tool = ProposeTradesTool(proposalService)
+    val rebalanceService = RebalanceProposalService()
+    val tool = ProposeTradesTool(proposalService, rebalanceService)
     val conversationId = UUID.randomUUID()
     val authenticatedUser = UUID.randomUUID()
     val selectedAccount = UUID.randomUUID()
@@ -57,6 +66,30 @@ class ProposeTradesToolTest : FunSpec({
             .actions(EventActions.builder().build())
             .eventId("event-id")
             .build()
+    }
+
+    fun createPending(context: ToolContext) {
+        val now = Instant.now()
+        rebalanceService.create(context.state(), RebalanceProposal(
+            conversationId, authenticatedUser, selectedAccount, AllocationMode.USER_SPECIFIED, CashTreatment.EXCLUDED,
+            listOf(TargetWeight("AAPL", BigDecimal.ONE)), BigDecimal.TEN, emptyList(), emptyList(),
+            emptyList(), emptyList(), BigDecimal.ZERO, BigDecimal.ZERO, "USD", RebalanceStatus.AWAITING_APPROVAL,
+            now, now
+        ))
+    }
+
+    test("proposeTrades_validOrder_supersedesPendingRebalance") {
+        val context = toolContext()
+        createPending(context)
+        tool.proposeTrades(context, listOf(TradeOrderInput("AAPL", "BUY", "1")))
+        rebalanceService.getProposal(context.state())?.status shouldBe RebalanceStatus.SUPERSEDED
+    }
+
+    test("proposeTrades_noValidOrders_keepsPendingRebalance") {
+        val context = toolContext()
+        createPending(context)
+        tool.proposeTrades(context, listOf(TradeOrderInput("AAPL", "BUY", "0"))).status shouldBe "no_valid_orders"
+        rebalanceService.getProposal(context.state())?.status shouldBe RebalanceStatus.AWAITING_APPROVAL
     }
 
     test("proposeTrades_validBatch_storesProposalInSessionAndReturnsTargetScope") {

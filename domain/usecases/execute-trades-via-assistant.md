@@ -58,4 +58,4 @@ The user sends a message asking to buy and/or sell stock (e.g. "buy 10 AAPL and 
 - A dedicated confirm/decline UI control — confirmation is a normal chat reply.
 - Portfolio analysis and holdings questions — handled by the read-only Portfolio Analyst (`domain/usecases/chat-with-ai-assistant`).
 - Durable history of proposals — `TradeProposal` is transient agent session state; only the resulting `Order` records are durable.
-- Scheduled, recurring, or conditional orders, and portfolio rebalancing — out of scope for this iteration.
+- Scheduled, recurring, or conditional orders — out of scope for this iteration. Portfolio rebalancing is covered separately by `domain/usecases/rebalance-portfolio-via-assistant.md`, which reuses this use case's confirm/execute/report flows.

@@ -27,6 +27,8 @@ Analyst and the overall widget behaviour are unchanged — see
 widget lifecycle are inherited from that flow (Flow A, Flow B); this document
 covers only what is specific to executing trades.
 
+A `TradeProposal` can also be created from an approved `RebalanceProposal` (`source: REBALANCE`); that entry path is described in `domain/flows/agent-rebalance-portfolio.md` (Flow E), after which Flows B–E below apply unchanged.
+
 ---
 
 ## Flow A — Parse Request and Propose a Batch
@@ -53,7 +55,7 @@ confirmation. No order is placed in this flow.
 | 1 | Authenticated User | Request one or more trades | Sends a message such as "buy 10 AAPL and sell 5 TSLA" via the normal query path (agent-assistant-chat Flow B). |
 | 2 | System (Agent) | Delegate to Trade Executor | The Main Agent recognises a trade-execution intent and delegates to the Trade Executor; it never places trades itself. |
 | 3 | System (Agent) | Parse into a batch | The Trade Executor parses the message into an ordered list of `MARKET` orders, each with `ticker`, `side` (`BUY` / `SELL`), and `quantity`. |
-| 4 | System (Agent) | Generate idempotency keys | Generates one `idempotencyKey` per parsed order and builds a `TradeProposal` (`status: AWAITING_CONFIRMATION`) keyed by `conversationId`, scoped to the conversation's `accountId` and JWT-resolved `userId`. Any earlier pending proposal for the conversation is `SUPERSEDED`. |
+| 4 | System (Agent) | Generate idempotency keys | Generates one `idempotencyKey` per parsed order and builds a `TradeProposal` (`status: AWAITING_CONFIRMATION`) keyed by `conversationId`, scoped to the conversation's `accountId` and JWT-resolved `userId`. Any earlier pending proposal for the conversation is `SUPERSEDED`. When the batch originates from an approved `RebalanceProposal`, the proposal is built from that plan's trades instead of from a parsed message (`source: REBALANCE`); see `domain/flows/agent-rebalance-portfolio.md` Flow E. Creating a `USER_REQUEST` proposal also supersedes any pending `RebalanceProposal` for the conversation; creating a `RebalanceProposal` supersedes a pending `TradeProposal`. |
 | 5 | System (Agent) | Stream the proposal | Streams back a readable summary of the batch (each order's side, quantity, ticker, and the target account) and asks the user to confirm. |
 | 6 | Guest Browser | Render the proposal | Renders the proposal in the popup and awaits the user's reply. |
 
@@ -226,7 +228,7 @@ The user chooses not to proceed with a proposed batch.
 
 ## Domain Models Involved
 
-- **TradeProposal**: Created in Flow A; confirmed/declined/superseded across Flows B and E; carries the per-order idempotency keys and outcomes. Transient agent session state. See `domain/model/trade-proposal.md`.
+- **TradeProposal**: Created in Flow A; confirmed/declined/superseded across Flows B and E; carries the per-order idempotency keys and outcomes. Transient agent session state. See `domain/model/trade-proposal.md`. It may carry `source: USER_REQUEST` or `source: REBALANCE`.
 - **Order**: One created per confirmed line via the Stock Trading `api/` interface in Flow D, with a backend-generated `idempotencyKey`. See `domain/model/order.md`.
 - **Account**: The single `accountId` carried on the conversation funds every order in the batch; `balance` changes on each fill. Reference by ID only.
 - **LedgerEntry**: Two rows written per `FILLED` order via the shared order service, identical to the manual flows.

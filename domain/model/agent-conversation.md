@@ -39,6 +39,7 @@ _No domain events are emitted by this concept. It is a session structure interna
 - **Account** (`reference`): Each conversation is associated with one `accountId` selected in the frontend at the time the conversation began. Reference by ID only. The `agent` domain stores the UUID, never the `Account` entity.
 - **ConversationSummary** (`reference`, one per user): Each conversation feeds the durable, user-scoped `ConversationSummary` keyed by `userId`. The summary is derived from the conversation's turns and persists independently of the ephemeral session. See `domain/model/conversation-summary.md`.
 - **Position** (`reference`): Read indirectly via the Portfolio `api/` interface when the Portfolio Analyst's holdings tool runs. The `agent` domain consumes only the tool result — it never holds `Position` entities or reads the Portfolio database directly.
+- **RebalanceProposal** (`reference`, at most one pending): A conversation may hold one transient `RebalanceProposal` keyed by `conversationId` and scoped to the conversation's `accountId`. See `domain/model/rebalance-proposal.md`.
 
 ## Business Rules
 
