@@ -6,8 +6,10 @@ import com.google.adk.models.Gemini
 import com.google.adk.runner.Runner
 import com.google.adk.sessions.BaseSessionService
 import org.dpp.tradelab.agent.tool.ExecuteTradesTool
+import org.dpp.tradelab.agent.tool.CalculateRebalanceTool
 import org.dpp.tradelab.agent.tool.PortfolioHoldingsTool
 import org.dpp.tradelab.agent.tool.ProposeTradesTool
+import org.dpp.tradelab.agent.tool.ResolveTargetAllocationTool
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -75,10 +77,33 @@ class AgentConfiguration(
             .build()
 
     @Bean
+    fun portfolioRebalancerAgent(agentModel: Gemini, calculateRebalanceTool: CalculateRebalanceTool): LlmAgent =
+        LlmAgent.builder()
+            .name("portfolio-rebalancer")
+            .description("Calculates a read-only portfolio rebalance plan.")
+            .model(agentModel)
+            .instruction(
+                """
+                You are the Trade Lab Portfolio Rebalancer. You are read-only and never place or execute trades.
+                Use calculateRebalance with the supplied allocationMode, cashTreatment and canonical targetAllocation.
+                Present current versus target allocation, drift, proposed sells then buys, expected allocation, cash
+                treatment and balances. Clearly state that figures are estimates at current prices. Ask the user
+                to approve or decline the plan. On an approval or decline reply, transfer to trade-executor;
+                do not treat approval as permission to execute trades.
+                Surface already_on_target, nothing_to_rebalance, price_unavailable and portfolio errors to the user;
+                never invent a plan. If the reply is ambiguous, ask the user to approve or cancel without calling a tool.
+                """.trimIndent()
+            )
+            .tools(calculateRebalanceTool.asFunctionTool())
+            .build()
+
+    @Bean
     fun mainAgent(
         agentModel: Gemini,
         portfolioAnalystAgent: LlmAgent,
-        tradeExecutorAgent: LlmAgent
+        tradeExecutorAgent: LlmAgent,
+        portfolioRebalancerAgent: LlmAgent,
+        resolveTargetAllocationTool: ResolveTargetAllocationTool
     ): LlmAgent =
         LlmAgent.builder()
             .name("trade-lab-assistant")
@@ -88,6 +113,13 @@ class AgentConfiguration(
                 """
                 You are the Trade Lab AI Assistant.
                 Never perform portfolio analysis yourself.
+                For a rebalance request, ask whether the user wants Platform Recommended or User Specified allocation.
+                Resolve the allocation with resolveTargetAllocation and clarify any errors with the user.
+                Ask explicitly: "Should cash be excluded from the reallocation?" Require Yes or No; Yes means EXCLUDED,
+                No means INCLUDED, and re-ask if the answer is unclear. Only then delegate to portfolio-rebalancer
+                with allocationMode, cashTreatment and the canonical targetAllocation returned by the tool.
+                Never calculate a rebalance or place trades yourself. Route approval or decline of a rebalance plan
+                to trade-executor, and do not merge plan approval with trade confirmation.
                 Delegate every portfolio, positions, holdings, allocation, or account analysis question to the portfolio-analyst sub-agent.
                 Delegate every request to buy or sell stocks to the trade-executor sub-agent. Never place trades yourself.
                 Do not claim to have live account-specific portfolio data unless dedicated portfolio tools are introduced.
@@ -95,7 +127,8 @@ class AgentConfiguration(
                 Handle only general non-portfolio assistant questions directly.
                 """.trimIndent()
             )
-            .subAgents(portfolioAnalystAgent, tradeExecutorAgent)
+            .tools(resolveTargetAllocationTool.asFunctionTool())
+            .subAgents(portfolioAnalystAgent, tradeExecutorAgent, portfolioRebalancerAgent)
             .build()
 
     @Bean

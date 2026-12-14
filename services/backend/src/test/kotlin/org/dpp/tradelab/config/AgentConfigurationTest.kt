@@ -14,9 +14,13 @@ import org.dpp.tradelab.agent.repository.AgentUserStateRepository
 import org.dpp.tradelab.agent.service.AdkJsonSerializer
 import org.dpp.tradelab.agent.service.PersistentSessionService
 import org.dpp.tradelab.agent.service.TradeProposalService
+import org.dpp.tradelab.agent.service.TargetAllocationService
+import org.dpp.tradelab.agent.service.RebalancePlanningService
+import org.dpp.tradelab.agent.tool.CalculateRebalanceTool
 import org.dpp.tradelab.agent.tool.ExecuteTradesTool
 import org.dpp.tradelab.agent.tool.PortfolioHoldingsTool
 import org.dpp.tradelab.agent.tool.ProposeTradesTool
+import org.dpp.tradelab.agent.tool.ResolveTargetAllocationTool
 import org.dpp.tradelab.stocktrading.api.StockTradingApi
 import org.dpp.tradelab.portfolio.api.PortfolioApi
 import org.mockito.kotlin.mock
@@ -30,6 +34,8 @@ class AgentConfigurationTest : FunSpec({
     val tradeProposalService = TradeProposalService()
     val proposeTradesTool = ProposeTradesTool(tradeProposalService, org.dpp.tradelab.agent.service.RebalanceProposalService())
     val executeTradesTool = ExecuteTradesTool(tradeProposalService, mock<StockTradingApi>())
+    val resolveTool = ResolveTargetAllocationTool(mock<TargetAllocationService>())
+    val calculateTool = CalculateRebalanceTool(mock<RebalancePlanningService>())
     val persistentSessionService = PersistentSessionService(
         mock<AgentSessionRepository>(),
         mock<AgentEventRepository>(),
@@ -48,8 +54,9 @@ class AgentConfigurationTest : FunSpec({
         val model = configuration.agentModel()
         val portfolioAnalyst = configuration.portfolioAnalystAgent(model, portfolioHoldingsTool)
         val tradeExecutor = configuration.tradeExecutorAgent(model, proposeTradesTool, executeTradesTool)
+        val rebalancer = configuration.portfolioRebalancerAgent(model, calculateTool)
         val runner = configuration.agentRunner(
-            configuration.mainAgent(model, portfolioAnalyst, tradeExecutor),
+            configuration.mainAgent(model, portfolioAnalyst, tradeExecutor, rebalancer, resolveTool),
             persistentSessionService
         )
 
@@ -76,14 +83,25 @@ class AgentConfigurationTest : FunSpec({
         tradeExecutor.instruction().toString() shouldContain "continue/report failures individually"
     }
 
-    test("mainAgent_registersBothSubAgents_andDelegatesTradesAndPortfolioAnalysis") {
+    test("portfolioRebalancerAgent_registersOnlyCalculationTool_andRoutesApproval") {
+        val rebalancer = configuration.portfolioRebalancerAgent(configuration.agentModel(), calculateTool)
+        rebalancer.name() shouldBe "portfolio-rebalancer"
+        rebalancer.tools().blockingGet().map { it.name() } shouldBe listOf("calculateRebalance")
+        rebalancer.instruction().toString() shouldContain "transfer to trade-executor"
+        rebalancer.instruction().toString() shouldContain "estimates at current prices"
+    }
+
+    test("mainAgent_registersSubAgents_andDelegatesTradesAndPortfolioAnalysis") {
         val model = configuration.agentModel()
         val portfolioAnalystAgent = configuration.portfolioAnalystAgent(model, portfolioHoldingsTool)
         val tradeExecutor = configuration.tradeExecutorAgent(model, proposeTradesTool, executeTradesTool)
-        val mainAgent = configuration.mainAgent(model, portfolioAnalystAgent, tradeExecutor)
+        val rebalancer = configuration.portfolioRebalancerAgent(model, calculateTool)
+        val mainAgent = configuration.mainAgent(model, portfolioAnalystAgent, tradeExecutor, rebalancer, resolveTool)
 
-        mainAgent.subAgents() shouldHaveSize 2
-        mainAgent.subAgents().map { it.name() } shouldBe listOf("portfolio-analyst", "trade-executor")
+        mainAgent.subAgents() shouldHaveSize 3
+        mainAgent.subAgents().map { it.name() } shouldBe listOf("portfolio-analyst", "trade-executor", "portfolio-rebalancer")
+        mainAgent.tools().blockingGet().map { it.name() } shouldBe listOf("resolveTargetAllocation")
+        mainAgent.instruction().toString() shouldContain "Yes means EXCLUDED"
         mainAgent.instruction().toString() shouldContain "Never perform portfolio analysis yourself"
         mainAgent.instruction().toString() shouldContain "Delegate every portfolio"
         mainAgent.instruction().toString() shouldContain "Delegate every request to buy or sell stocks"
