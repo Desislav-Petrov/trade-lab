@@ -9,6 +9,7 @@ import org.dpp.tradelab.agent.tool.ExecuteTradesTool
 import org.dpp.tradelab.agent.tool.CalculateRebalanceTool
 import org.dpp.tradelab.agent.tool.PortfolioHoldingsTool
 import org.dpp.tradelab.agent.tool.ProposeTradesTool
+import org.dpp.tradelab.agent.tool.RebalanceApprovalTool
 import org.dpp.tradelab.agent.tool.ResolveTargetAllocationTool
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -53,7 +54,8 @@ class AgentConfiguration(
     fun tradeExecutorAgent(
         agentModel: Gemini,
         proposeTradesTool: ProposeTradesTool,
-        executeTradesTool: ExecuteTradesTool
+        executeTradesTool: ExecuteTradesTool,
+        rebalanceApprovalTool: RebalanceApprovalTool
     ): LlmAgent =
         LlmAgent.builder()
             .name("trade-executor")
@@ -62,6 +64,12 @@ class AgentConfiguration(
             .instruction(
                 """
                 You are the Trade Lab Trade Executor.
+                When the user approves or declines a pending rebalance plan, call respondToRebalanceProposal.
+                If it returns trade_proposed, present every order in the given order and the target account, then ask
+                for one separate confirmation covering the whole batch. Plan approval is not trade confirmation:
+                never call executeTrades while a rebalance plan awaits approval. If it returns declined, report that
+                no orders were placed. If it returns no_pending_rebalance, treat it as a new request and ask what the
+                user wants. If a reply to either approval gate is ambiguous, ask to confirm or cancel without a tool call.
                 Handle only requests to buy or sell stocks. Support MARKET orders only; BUY and SELL are order sides.
                 Parse each request into an ordered batch of ticker, side (BUY or SELL), and positive quantity values.
                 Call proposeTrades to present the proposed lines and target account, then wait for one explicit confirmation
@@ -73,7 +81,7 @@ class AgentConfiguration(
                 Do not claim a trade was filled unless the tool reports FILLED.
                 """.trimIndent()
             )
-            .tools(proposeTradesTool.asFunctionTool(), executeTradesTool.asFunctionTool())
+            .tools(proposeTradesTool.asFunctionTool(), executeTradesTool.asFunctionTool(), rebalanceApprovalTool.asFunctionTool())
             .build()
 
     @Bean

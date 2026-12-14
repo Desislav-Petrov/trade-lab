@@ -16,10 +16,12 @@ import org.dpp.tradelab.agent.service.PersistentSessionService
 import org.dpp.tradelab.agent.service.TradeProposalService
 import org.dpp.tradelab.agent.service.TargetAllocationService
 import org.dpp.tradelab.agent.service.RebalancePlanningService
+import org.dpp.tradelab.agent.service.RebalanceApprovalService
 import org.dpp.tradelab.agent.tool.CalculateRebalanceTool
 import org.dpp.tradelab.agent.tool.ExecuteTradesTool
 import org.dpp.tradelab.agent.tool.PortfolioHoldingsTool
 import org.dpp.tradelab.agent.tool.ProposeTradesTool
+import org.dpp.tradelab.agent.tool.RebalanceApprovalTool
 import org.dpp.tradelab.agent.tool.ResolveTargetAllocationTool
 import org.dpp.tradelab.stocktrading.api.StockTradingApi
 import org.dpp.tradelab.portfolio.api.PortfolioApi
@@ -36,6 +38,7 @@ class AgentConfigurationTest : FunSpec({
     val executeTradesTool = ExecuteTradesTool(tradeProposalService, mock<StockTradingApi>())
     val resolveTool = ResolveTargetAllocationTool(mock<TargetAllocationService>())
     val calculateTool = CalculateRebalanceTool(mock<RebalancePlanningService>())
+    val approvalTool = RebalanceApprovalTool(mock<RebalanceApprovalService>())
     val persistentSessionService = PersistentSessionService(
         mock<AgentSessionRepository>(),
         mock<AgentEventRepository>(),
@@ -53,7 +56,7 @@ class AgentConfigurationTest : FunSpec({
     test("agentRunner_usesPersistentSessionService") {
         val model = configuration.agentModel()
         val portfolioAnalyst = configuration.portfolioAnalystAgent(model, portfolioHoldingsTool)
-        val tradeExecutor = configuration.tradeExecutorAgent(model, proposeTradesTool, executeTradesTool)
+        val tradeExecutor = configuration.tradeExecutorAgent(model, proposeTradesTool, executeTradesTool, approvalTool)
         val rebalancer = configuration.portfolioRebalancerAgent(model, calculateTool)
         val runner = configuration.agentRunner(
             configuration.mainAgent(model, portfolioAnalyst, tradeExecutor, rebalancer, resolveTool),
@@ -75,10 +78,14 @@ class AgentConfigurationTest : FunSpec({
 
     test("tradeExecutorAgent_registersProposalAndExecutionTools_andRequiresConfirmation") {
         val model = configuration.agentModel()
-        val tradeExecutor = configuration.tradeExecutorAgent(model, proposeTradesTool, executeTradesTool)
+        val tradeExecutor = configuration.tradeExecutorAgent(model, proposeTradesTool, executeTradesTool, approvalTool)
 
         tradeExecutor.name() shouldBe "trade-executor"
-        tradeExecutor.tools().blockingGet() shouldHaveSize 2
+        tradeExecutor.tools().blockingGet().map { it.name() } shouldBe listOf(
+            "proposeTrades", "executeTrades", "respondToRebalanceProposal"
+        )
+        tradeExecutor.instruction().toString() shouldContain "Plan approval is not trade confirmation"
+        tradeExecutor.instruction().toString() shouldContain "no_pending_rebalance"
         tradeExecutor.instruction().toString() shouldContain "wait for one explicit confirmation"
         tradeExecutor.instruction().toString() shouldContain "continue/report failures individually"
     }
@@ -94,7 +101,7 @@ class AgentConfigurationTest : FunSpec({
     test("mainAgent_registersSubAgents_andDelegatesTradesAndPortfolioAnalysis") {
         val model = configuration.agentModel()
         val portfolioAnalystAgent = configuration.portfolioAnalystAgent(model, portfolioHoldingsTool)
-        val tradeExecutor = configuration.tradeExecutorAgent(model, proposeTradesTool, executeTradesTool)
+        val tradeExecutor = configuration.tradeExecutorAgent(model, proposeTradesTool, executeTradesTool, approvalTool)
         val rebalancer = configuration.portfolioRebalancerAgent(model, calculateTool)
         val mainAgent = configuration.mainAgent(model, portfolioAnalystAgent, tradeExecutor, rebalancer, resolveTool)
 
