@@ -20,7 +20,7 @@
 ## Design decisions locked in (Phase 1 spar + decomposition)
 
 1. A third read-only sub-agent, `portfolio-rebalancer`, calculates the plan. It never places orders.
-2. The Main Agent asks for the allocation mode and the cash treatment, resolves the canonical allocation **before** invoking the rebalancer.
+2. The Main Agent asks for the allocation mode and resolves the canonical allocation **before** invoking the rebalancer. The Portfolio Rebalancer asks the cash-treatment question itself.
 3. Two approval gates: the user approves the `RebalanceProposal`, then confirms the resulting single `TradeProposal` as a whole. Execution is sequential and non-atomic (unchanged).
 4. Platform Recommended = equal weight across currently held tickers, needs at least two held tickers, never adds assets.
 5. A held ticker absent from a user-specified target is sold in full; a target ticker not held is bought as a new position.
@@ -301,8 +301,9 @@ Operations: `create`, `getPending(scope)`, `approve`, `decline`, `supersedePendi
 - [ ] Rebalancer instruction: it is read-only and never places or executes trades; it presents current vs target allocation, drift, the proposed sells then buys, the expected allocation, the cash treatment, and a clear "estimates at current prices" caveat; it then asks the user to approve or decline the plan.
 - [ ] Rebalancer instruction: it surfaces `already_on_target`, `nothing_to_rebalance`, `price_unavailable` and portfolio errors to the user and does not invent a plan.
 - [ ] Rebalancer instruction: it routes the user's approve/decline reply to the `trade-executor`.
+- [ ] Rebalancer instruction: it asks the Yes/No cash-exclusion question after receiving the canonical allocation, maps Yes → `EXCLUDED` and No → `INCLUDED`, and re-asks if unclear before calculating.
 - [ ] Main Agent instruction: on a rebalance request it asks Platform Recommended vs User Specified, resolves via `resolveTargetAllocation`, and clarifies any error with the user.
-- [ ] Main Agent instruction: it asks the cash question as Yes/No (Yes → `EXCLUDED`, No → `INCLUDED`), re-asks on an unclear answer, and only then delegates to `portfolio-rebalancer` with `allocationMode`, `cashTreatment` and the canonical allocation.
+- [ ] Main Agent instruction: after resolving the allocation, it delegates to `portfolio-rebalancer` with `allocationMode` and the canonical allocation; it does not ask about cash treatment.
 - [ ] Main Agent instruction: it never calculates a rebalance or places trades itself.
 - [ ] Existing `portfolio-analyst` and `trade-executor` wiring and behaviour are unchanged by this task.
 - [ ] `AgentConfigurationTest` is extended to assert the new agent, its single tool, and the Main Agent wiring.

@@ -7,6 +7,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.dpp.tradelab.agent.repository.AgentEventRepository
 import org.dpp.tradelab.agent.repository.AgentSessionRepository
@@ -96,6 +97,9 @@ class AgentConfigurationTest : FunSpec({
         rebalancer.tools().blockingGet().map { it.name() } shouldBe listOf("calculateRebalance")
         rebalancer.instruction().toString() shouldContain "transfer to trade-executor"
         rebalancer.instruction().toString() shouldContain "estimates at current prices"
+        rebalancer.instruction().toString() shouldContain "Should cash be excluded"
+        rebalancer.instruction().toString() shouldContain "Map Yes to EXCLUDED"
+        rebalancer.instruction().toString() shouldContain "No to INCLUDED"
     }
 
     test("mainAgent_registersSubAgents_andDelegatesTradesAndPortfolioAnalysis") {
@@ -108,7 +112,8 @@ class AgentConfigurationTest : FunSpec({
         mainAgent.subAgents() shouldHaveSize 3
         mainAgent.subAgents().map { it.name() } shouldBe listOf("portfolio-analyst", "trade-executor", "portfolio-rebalancer")
         mainAgent.tools().blockingGet().map { it.name() } shouldBe listOf("resolveTargetAllocation")
-        mainAgent.instruction().toString() shouldContain "Yes means EXCLUDED"
+        mainAgent.instruction().toString() shouldContain "asks about cash treatment"
+        mainAgent.instruction().toString() shouldNotContain "Should cash be excluded from the reallocation?"
         mainAgent.instruction().toString() shouldContain "Never perform portfolio analysis yourself"
         mainAgent.instruction().toString() shouldContain "Delegate every portfolio"
         mainAgent.instruction().toString() shouldContain "Delegate every request to buy or sell stocks"

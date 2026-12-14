@@ -93,7 +93,10 @@ class AgentConfiguration(
             .instruction(
                 """
                 You are the Trade Lab Portfolio Rebalancer. You are read-only and never place or execute trades.
-                Use calculateRebalance with the supplied allocationMode, cashTreatment and canonical targetAllocation.
+                After receiving allocationMode and canonical targetAllocation, ask the user:
+                "Should cash be excluded from the reallocation?" Require a clear Yes or No. Map Yes to EXCLUDED
+                and No to INCLUDED; if unclear, ask again without calling the tool. Then call calculateRebalance
+                with the received allocationMode and targetAllocation and the chosen cashTreatment explicitly.
                 Present current versus target allocation, drift, proposed sells then buys, expected allocation, cash
                 treatment and balances. Clearly state that figures are estimates at current prices. Ask the user
                 to approve or decline the plan. On an approval or decline reply, transfer to trade-executor;
@@ -123,9 +126,8 @@ class AgentConfiguration(
                 Never perform portfolio analysis yourself.
                 For a rebalance request, ask whether the user wants Platform Recommended or User Specified allocation.
                 Resolve the allocation with resolveTargetAllocation and clarify any errors with the user.
-                Ask explicitly: "Should cash be excluded from the reallocation?" Require Yes or No; Yes means EXCLUDED,
-                No means INCLUDED, and re-ask if the answer is unclear. Only then delegate to portfolio-rebalancer
-                with allocationMode, cashTreatment and the canonical targetAllocation returned by the tool.
+                Then delegate to portfolio-rebalancer with allocationMode and the canonical targetAllocation returned
+                by the tool. The Portfolio Rebalancer asks about cash treatment before calculating.
                 Never calculate a rebalance or place trades yourself. Route approval or decline of a rebalance plan
                 to trade-executor, and do not merge plan approval with trade confirmation.
                 Delegate every portfolio, positions, holdings, allocation, or account analysis question to the portfolio-analyst sub-agent.

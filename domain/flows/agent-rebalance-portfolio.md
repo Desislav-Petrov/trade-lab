@@ -2,9 +2,9 @@
 
 ## Overview
 
-Covers the **Portfolio Rebalancer** sub-agent and the rebalance journey coordinated by the Main Agent. From the same assistant popup and the same `POST /api/v1/agent/query` endpoint used for chat, a user can ask the assistant to rebalance their portfolio. The Main Agent asks how the **target allocation** should be determined and whether **cash** is included, resolves a canonical target allocation, and invokes the Portfolio Rebalancer. The rebalancer is **read-only**: it calculates the trades needed to move the account towards the target and returns a `RebalanceProposal`. The user approves that plan; the Trade Executor then builds one `TradeProposal` from its trades, which the user must accept or decline as a whole before anything executes.
+This flow covers the **Portfolio Rebalancer** sub-agent and the rebalance journey coordinated by the Main Agent. From the same assistant popup and the same `POST /api/v1/agent/query` endpoint used for chat, a user can ask the assistant to rebalance their portfolio. The Main Agent asks how the **target allocation** should be determined, resolves a canonical target allocation, and invokes the Portfolio Rebalancer. The rebalancer asks whether cash is included before calculating. It is **read-only**: it calculates the trades needed to move the account towards the target and returns a `RebalanceProposal`. The user approves that plan; the Trade Executor then builds one `TradeProposal` from its trades, which the user must accept or decline as a whole before anything executes.
 
-Three concerns are kept separate: (1) allocation selection (Main Agent), (2) rebalancing calculation (Portfolio Rebalancer), (3) trade execution (Trade Executor — `domain/flows/agent-execute-trades.md`). The target allocation is resolved *before* the rebalancer is invoked, so the rebalancer is independent of how the allocation was produced and reusable elsewhere. The rebalance applies to the single `accountId` carried on the conversation. See `decisions/2026-12-13-portfolio-rebalancer-sub-agent.md`.
+Three concerns are kept separate: (1) allocation selection (Main Agent), (2) cash treatment and rebalancing calculation (Portfolio Rebalancer), (3) trade execution (Trade Executor — `domain/flows/agent-execute-trades.md`). The target allocation is resolved *before* the rebalancer is invoked, so the rebalancer is independent of how the allocation was produced and reusable elsewhere. The rebalance applies to the single `accountId` carried on the conversation. See `decisions/2026-12-13-portfolio-rebalancer-sub-agent.md`.
 
 Message transport, SSE streaming, and the widget lifecycle are inherited from `domain/flows/agent-assistant-chat.md` (Flow B); execution, outcome reporting, and decline handling for the resulting `TradeProposal` are inherited from `domain/flows/agent-execute-trades.md` (Flows B–E). This document covers only what is specific to rebalancing.
 
@@ -37,7 +37,7 @@ The user asks to rebalance. The Main Agent asks how to determine the target allo
 | 3b | Authenticated User | Choose User Specified | Supplies target weights per ticker (e.g. VOO 40%, VXUS 30%, BND 30%). |
 | 4 | System (Agent) | Validate the allocation | Weights must total 100%; every ticker must be supported; duplicate tickers are rejected and clarified; invalid or incomplete input is clarified with the user. |
 | 5 | System (Agent) | Produce canonical targetAllocation | Resolves the chosen strategy to a list of `{ticker, weight}` (weights as decimals totalling `1`). Allocation strategies are pluggable so further modes can be added later without changing the rebalancer. |
-| 6 | System (Agent) | Continue | Proceeds to cash treatment (Flow B). |
+| 6 | System (Agent) | Delegate allocation | Passes `allocationMode` and the canonical `targetAllocation` to the Portfolio Rebalancer, which asks about cash treatment (Flow B). |
 
 ### Postconditions
 
@@ -58,27 +58,27 @@ The user asks to rebalance. The Main Agent asks how to determine the target allo
 
 ---
 
-## Flow B — Choose Cash Treatment
+## Flow B — Portfolio Rebalancer Chooses Cash Treatment
 
-Before calculating, the Main Agent explicitly asks whether the user's cash balance should be excluded from the reallocation.
+Before calculating, the Portfolio Rebalancer explicitly asks whether the user's cash balance should be excluded from the reallocation.
 
 ### Actors
 
 - **Authenticated User**: A logged-in user answering the question.
-- **System (Agent)**: The Main Agent.
+- **System (Agent)**: The Portfolio Rebalancer sub-agent.
 
 ### Preconditions
 
-- A validated `targetAllocation` exists for the conversation (Flow A).
+- The Portfolio Rebalancer has received the validated `allocationMode` and `targetAllocation` from Flow A.
 
 ### Steps
 
 | # | Actor | Action | Description |
 |---|-------|--------|-------------|
-| 1 | System (Agent) | Ask the cash question | Asks explicitly whether cash should be excluded from the reallocation. Valid answers are **Yes** and **No**. |
+| 1 | System (Agent) | Ask the cash question | The Portfolio Rebalancer asks explicitly whether cash should be excluded from the reallocation. Valid answers are **Yes** and **No**. |
 | 2 | Authenticated User | Answer | Replies Yes or No. |
 | 3 | System (Agent) | Map to cashTreatment | **Yes → `EXCLUDED`**: only the stock portion of the portfolio is considered; existing cash is not touched. **No → `INCLUDED`**: cash is part of the valuation and is deployed into the target assets. |
-| 4 | System (Agent) | Invoke the rebalancer | Invokes the Portfolio Rebalancer with `accountId`, `allocationMode`, `cashTreatment`, and `targetAllocation` (Flow C). `cashTreatment` is always passed explicitly. |
+| 4 | System (Agent) | Invoke the calculation tool | The Portfolio Rebalancer calls `calculateRebalance` with `allocationMode`, the chosen `cashTreatment`, and `targetAllocation` (Flow C). `cashTreatment` is always passed explicitly. |
 
 ### Postconditions
 
@@ -88,7 +88,7 @@ Before calculating, the Main Agent explicitly asks whether the user's cash balan
 
 | Scenario | Condition | Outcome |
 |----------|-----------|---------|
-| Unclear answer | The reply is neither a clear Yes nor No | The agent re-asks; the rebalancer is not invoked. |
+| Unclear answer | The reply is neither a clear Yes nor No | The Portfolio Rebalancer re-asks; calculation is not invoked. |
 
 ---
 
@@ -105,7 +105,7 @@ The Portfolio Rebalancer calculates the trades required to move the account towa
 
 ### Preconditions
 
-- Flow B has produced `accountId`, `allocationMode`, `cashTreatment`, and `targetAllocation`.
+- Flow A has supplied `accountId`, `allocationMode`, and `targetAllocation`; Flow B has produced `cashTreatment`.
 
 ### Input Contract
 
@@ -136,7 +136,7 @@ The Portfolio Rebalancer calculates the trades required to move the account towa
 | 6 | System (Agent) | Apply cash rules | `EXCLUDED`: total buy value equals total sell proceeds, so cash is unchanged. `INCLUDED`: total buy value equals sell proceeds plus all existing cash, so cash ends near zero at the latest available price. Guaranteed by the rounding rule in step 5 (buys truncated down, partial sells rounded up capped at the holding). |
 | 7 | System (Agent) | Compute expected allocation | Computes `expectedAllocation` and `cashBalanceAfter` assuming trades fill at the estimated prices. |
 | 8 | System (Agent) | Build the proposal | Creates a `RebalanceProposal` (`status: AWAITING_APPROVAL`) keyed by `conversationId`; any earlier pending proposal is `SUPERSEDED`. Returns it as a structured result to the Main Agent. Creating the proposal also supersedes any pending `TradeProposal` (`AWAITING_CONFIRMATION`). |
-| 9 | System (Agent) | Stream the proposal | The Main Agent streams a readable summary: current vs. target allocation, drift, the proposed sells then buys, the expected allocation, and the cash treatment, and asks the user to approve (SSE, agent-assistant-chat Flow B). The summary states that figures are estimates at current prices. |
+| 9 | System (Agent) | Present the proposal | The Portfolio Rebalancer presents a readable summary: current vs. target allocation, drift, the proposed sells then buys, the expected allocation, and the cash treatment, then asks the user to approve (SSE, agent-assistant-chat Flow B). The summary states that figures are estimates at current prices. |
 
 ### Postconditions
 

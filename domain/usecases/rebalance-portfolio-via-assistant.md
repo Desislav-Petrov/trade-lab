@@ -32,7 +32,7 @@ The user sends a message asking to rebalance their portfolio (e.g. "rebalance my
 ## Happy Path
 1. The user asks the assistant to rebalance. The Main Agent asks how to determine the target allocation: **Platform Recommended** (equal weight across current holdings) or **User Specified**.
 2. The user picks one; for User Specified they supply weights. The agent validates them (total 100%, supported tickers, no duplicates).
-3. The agent asks whether to exclude cash from the reallocation (Yes/No).
+3. After the allocation is resolved, the Portfolio Rebalancer asks whether to exclude cash from the reallocation (Yes/No).
 4. The Portfolio Rebalancer calculates the plan from current holdings, prices, and the target. The agent streams it: current vs. target allocation, drift, proposed sells then buys, and the expected allocation (an estimate at current prices).
 5. The user approves the plan.
 6. The Trade Executor builds one trade proposal from the plan's trades and asks the user to confirm.
@@ -45,7 +45,7 @@ The user sends a message asking to rebalance their portfolio (e.g. "rebalance my
 |---|---|
 | Weights do not total 100%, unsupported ticker, duplicate ticker, or incomplete input | No proposal; the agent asks the user to correct or clarify. |
 | Platform Recommended with fewer than two held tickers | No proposal; the agent explains and offers User Specified. |
-| Unclear Yes/No on cash | The agent re-asks; nothing is calculated. |
+| Unclear Yes/No on cash | The Portfolio Rebalancer re-asks; nothing is calculated. |
 | Account already on target, or nothing to rebalance | The agent says so; no trades are proposed. |
 | Price, holdings, or cash data unavailable | The agent tells the user; no proposal. |
 | User declines the rebalance plan | Plan is declined; no trade proposal is created and nothing is placed. |

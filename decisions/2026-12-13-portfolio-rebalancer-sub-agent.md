@@ -64,3 +64,15 @@ Decomposing issue #248 found that `Order.quantity` and `Position.quantity` are s
 - Updated docs: `domain/model/rebalance-proposal.md`, `domain/flows/agent-rebalance-portfolio.md`, `domain/model/trade-proposal.md`, `domain/flows/agent-execute-trades.md`.
 - `TradeProposalService` gains `supersedePending` and a `source` field.
 - `ProposeTradesTool` supersedes a pending `RebalanceProposal`.
+
+## Amendment (2026-12-14, cash-treatment ownership)
+
+### Context
+
+Review feedback requested that the cash inclusion/exclusion question belong to the Portfolio Rebalancer rather than the Main Agent.
+
+### Decision
+
+11. **The Portfolio Rebalancer owns the cash-treatment prompt.** The Main Agent asks for and resolves the allocation mode, then delegates with `allocationMode` and canonical `targetAllocation`. The Portfolio Rebalancer asks whether cash should be excluded, maps a clear Yes to `EXCLUDED` and No to `INCLUDED`, and re-asks on an unclear answer before calling `calculateRebalance`. The calculation tool still requires the resulting `cashTreatment` explicitly and has no default.
+
+This supersedes Decision 1's statement that the Main Agent asks all journey questions and the cash-question ownership in Decision 4. Cash valuation and trade calculation semantics are unchanged.
