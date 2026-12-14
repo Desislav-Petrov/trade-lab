@@ -20,6 +20,11 @@ class TradeProposalService {
         SUPERSEDED
     }
 
+    enum class TradeProposalSource {
+        USER_REQUEST,
+        REBALANCE
+    }
+
     enum class OutcomeStatus {
         FILLED,
         REJECTED,
@@ -52,7 +57,8 @@ class TradeProposalService {
         val orders: List<ProposedOrder>,
         val status: ProposalStatus,
         val createdAt: Instant,
-        val updatedAt: Instant
+        val updatedAt: Instant,
+        val source: TradeProposalSource = TradeProposalSource.USER_REQUEST
     )
 
     fun propose(
@@ -60,7 +66,8 @@ class TradeProposalService {
         conversationId: UUID,
         userId: UUID,
         accountId: UUID,
-        orders: List<TradeOrderInput>
+        orders: List<TradeOrderInput>,
+        source: TradeProposalSource = TradeProposalSource.USER_REQUEST
     ): TradeProposal {
         require(orders.isNotEmpty()) { "A trade proposal must contain at least one order." }
         val parsedQuantities = orders.map { order ->
@@ -68,13 +75,7 @@ class TradeProposalService {
                 ?: throw IllegalArgumentException("Order quantity must be a number: ${order.quantity}")
         }
 
-        val existing = getProposal(state)
-        if (existing?.status == ProposalStatus.AWAITING_CONFIRMATION) {
-            state[SUPERSEDED_PROPOSAL_STATE_KEY] = toState(existing.copy(
-                status = ProposalStatus.SUPERSEDED,
-                updatedAt = Instant.now()
-            ))
-        }
+        supersedePending(state)
 
         val now = Instant.now()
         val proposal = TradeProposal(
@@ -92,7 +93,8 @@ class TradeProposalService {
             },
             status = ProposalStatus.AWAITING_CONFIRMATION,
             createdAt = now,
-            updatedAt = now
+            updatedAt = now,
+            source = source
         )
         state[PROPOSAL_STATE_KEY] = toState(proposal)
         return proposal
@@ -103,6 +105,14 @@ class TradeProposalService {
 
     fun getSupersededProposal(state: Map<String, Any>): TradeProposal? =
         (state[SUPERSEDED_PROPOSAL_STATE_KEY] as? Map<*, *>)?.let(::fromState)
+
+    fun supersedePending(state: MutableMap<String, Any>) {
+        val proposal = getProposal(state) ?: return
+        if (proposal.status != ProposalStatus.AWAITING_CONFIRMATION) return
+        val superseded = toState(proposal.copy(status = ProposalStatus.SUPERSEDED, updatedAt = Instant.now()))
+        state[PROPOSAL_STATE_KEY] = superseded
+        state[SUPERSEDED_PROPOSAL_STATE_KEY] = superseded
+    }
 
     fun getPendingProposal(
         state: Map<String, Any>,
@@ -179,6 +189,7 @@ class TradeProposalService {
             )
         },
         "status" to proposal.status.name,
+        "source" to proposal.source.name,
         "createdAt" to proposal.createdAt.toString(),
         "updatedAt" to proposal.updatedAt.toString()
     )
@@ -213,6 +224,8 @@ class TradeProposalService {
             accountId = UUID.fromString(value.requiredString("accountId")),
             orders = orders,
             status = ProposalStatus.valueOf(value.requiredString("status")),
+            source = value.optionalString("source")?.let(TradeProposalSource::valueOf)
+                ?: TradeProposalSource.USER_REQUEST,
             createdAt = Instant.parse(value.requiredString("createdAt")),
             updatedAt = Instant.parse(value.requiredString("updatedAt"))
         )

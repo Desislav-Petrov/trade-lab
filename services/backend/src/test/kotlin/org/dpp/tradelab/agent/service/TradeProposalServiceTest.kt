@@ -8,6 +8,7 @@ import io.kotest.matchers.shouldNotBe
 import org.dpp.tradelab.agent.service.TradeProposalService.OutcomeStatus
 import org.dpp.tradelab.agent.service.TradeProposalService.OrderOutcome
 import org.dpp.tradelab.agent.service.TradeProposalService.ProposalStatus
+import org.dpp.tradelab.agent.service.TradeProposalService.TradeProposalSource
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -44,6 +45,41 @@ class TradeProposalServiceTest : FunSpec({
         newProposal.status shouldBe ProposalStatus.AWAITING_CONFIRMATION
         newProposal.orders shouldHaveSize 1
         service.getProposal(state)?.proposalId shouldBe newProposal.proposalId
+    }
+
+    test("propose_sources_roundTrip") {
+        for (source in TradeProposalSource.entries) {
+            val proposal = service.propose(state, conversationId, userId, accountId, orders, source)
+            proposal.source shouldBe source
+            service.getProposal(state) shouldBe proposal
+        }
+    }
+
+    test("getProposal_legacyState_defaultsToUserRequest") {
+        service.propose(state, conversationId, userId, accountId, orders)
+        val stored = state[TradeProposalService.PROPOSAL_STATE_KEY] as Map<*, *>
+        state[TradeProposalService.PROPOSAL_STATE_KEY] = stored.filterKeys { it != "source" }
+
+        service.getProposal(state)?.source shouldBe TradeProposalSource.USER_REQUEST
+    }
+
+    test("supersedePending_awaitingProposal_marksSuperseded") {
+        val proposal = service.propose(state, conversationId, userId, accountId, orders)
+        service.supersedePending(state)
+
+        service.getProposal(state)?.status shouldBe ProposalStatus.SUPERSEDED
+        service.getSupersededProposal(state)?.proposalId shouldBe proposal.proposalId
+        service.getPendingProposal(state, conversationId, userId, accountId) shouldBe null
+    }
+
+    test("supersedePending_noPendingProposal_doesNothing") {
+        service.supersedePending(state)
+        state.isEmpty() shouldBe true
+        val proposal = service.propose(state, conversationId, userId, accountId, orders)
+        val declined = service.decline(state, proposal.proposalId)
+        service.supersedePending(state)
+        service.getProposal(state) shouldBe declined
+        service.getSupersededProposal(state) shouldBe null
     }
 
     test("recordOutcome_andConfirm_persistOutcomesAndReturnConfirmedProposalOnRetry") {
