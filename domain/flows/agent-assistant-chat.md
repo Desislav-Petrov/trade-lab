@@ -377,6 +377,36 @@ The assistant greets the user by name and makes the name available to the Main A
 
 ---
 
+## Flow J — Choice Buttons (Inline Choice Marker)
+
+When an agent asks the user to make a choice (for example Yes/No, Approve/Decline), it states the options in its reply so the popup can offer them as buttons. See `decisions/2026-12-14-agent-inline-choice-buttons.md`.
+
+### Actors
+
+- **System (Agent)**: Any agent that asks a closed question.
+- **Guest Browser**: The React popup rendering the reply and buttons.
+- **Authenticated User**: Clicks an option or types a reply.
+
+### Steps
+
+| # | Actor | Action | Description |
+|---|-------|--------|-------------|
+| 1 | System (Agent) | End the reply with the marker | When asking the user to choose, the last line of the reply is `[[choices: Option A | Option B]]`. Options are separated by `|`. No tool or extra event is involved; the marker is ordinary reply text. |
+| 2 | Guest Browser | Hide the marker | The marker (including a partially streamed one) is removed from the displayed text. |
+| 3 | Guest Browser | Show buttons | When streaming has finished and the marker is on the last assistant turn of the transcript, one button per option is shown below the message. |
+| 4 | Authenticated User | Click an option | The option's label is sent as the user's message through the normal send path (Flow B). Typing a reply instead is always possible. |
+| 5 | Guest Browser | Remove buttons | Buttons disappear as soon as any further user message is sent. |
+
+### Error Cases
+
+| Scenario | Condition | Outcome |
+|----------|-----------|---------|
+| Marker missing | The agent asks a question without the marker | No buttons; the user types a reply. |
+| Marker malformed | Not the exact format, or not on the last line | Shown as plain text; no buttons. |
+| Send in progress or no account | A send is in flight or no account is selected | Buttons are disabled. |
+
+---
+
 ## Query Request Specification
 
 `POST /api/v1/agent/query`

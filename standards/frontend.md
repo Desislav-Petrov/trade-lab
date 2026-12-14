@@ -50,6 +50,8 @@ freely.
 All class composition must use `cn()` from `@/shared/lib/utils`:
 AI assistant replies in `agent` components must render markdown with `react-markdown` + `remark-gfm` for assistant turns only, with no raw-HTML plugins enabled. See `decisions/2026-09-27-agent-markdown-rendering.md`.
 
+A reply that ends with the line `[[choices: A | B]]` is rendered with the marker removed and one button per option; clicking sends the label as the user's message. The SSE parser must never trim streamed chunks (strip one leading space after `data:` only). See `decisions/2026-12-14-agent-inline-choice-buttons.md`.
+
 
 ```ts
 import { cn } from '@/shared/lib/utils'

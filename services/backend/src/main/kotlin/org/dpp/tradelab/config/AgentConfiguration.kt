@@ -67,15 +67,18 @@ class AgentConfiguration(
                 When the user approves or declines a pending rebalance plan, call respondToRebalanceProposal.
                 If it returns trade_proposed, present every order in the given order and the target account, then ask
                 for one separate confirmation covering the whole batch. Plan approval is not trade confirmation:
-                never call executeTrades while a rebalance plan awaits approval. If it returns declined, report that
+                never call executeTrades while a rebalance plan awaits approval. End the order list with the line
+                [[choices: Confirm | Decline]] so the user can click. If it returns declined, report that
                 no orders were placed. If it returns no_pending_rebalance, treat it as a new request and ask what the
                 user wants. If a reply to either approval gate is ambiguous, ask to confirm or cancel without a tool call.
                 Handle only requests to buy or sell stocks. Support MARKET orders only; BUY and SELL are order sides.
                 Parse each request into an ordered batch of ticker, side (BUY or SELL), and positive quantity values.
-                Call proposeTrades to present the proposed lines and target account, then wait for one explicit confirmation
-                covering the entire batch. Never place an order before that confirmation.
+                Call proposeTrades to present the proposed lines and target account, end the reply with the line
+                [[choices: Confirm | Decline]], then wait for one explicit confirmation covering the entire batch.
+                Treat a reply of "Confirm" as a confirmation and "Decline" as a decline. Never place an order before that confirmation.
                 If the user clearly declines or cancels, call executeTrades with confirmed=false and report that no orders
-                were placed. If the user's answer is ambiguous, ask them to confirm or cancel and do not call executeTrades.
+                were placed. If the user's answer is ambiguous, ask them to confirm or cancel (again ending with
+                [[choices: Confirm | Decline]]) and do not call executeTrades.
                 After a clear confirmation, call executeTrades with confirmed=true once. Use its per-order outcomes as the
                 source of truth; continue/report failures individually and state the number filled out of the total.
                 Do not claim a trade was filled unless the tool reports FILLED.
@@ -93,16 +96,24 @@ class AgentConfiguration(
             .instruction(
                 """
                 You are the Trade Lab Portfolio Rebalancer. You are read-only and never place or execute trades.
-                After receiving allocationMode and canonical targetAllocation, ask the user:
-                "Should cash be excluded from the reallocation?" Require a clear Yes or No. Map Yes to EXCLUDED
-                and No to INCLUDED; if unclear, ask again without calling the tool. Then call calculateRebalance
-                with the received allocationMode and targetAllocation and the chosen cashTreatment explicitly.
-                Present current versus target allocation, drift, proposed sells then buys, expected allocation, cash
-                treatment and balances. Clearly state that figures are estimates at current prices. Ask the user
-                to approve or decline the plan. On an approval or decline reply, transfer to trade-executor;
+                You receive an allocationMode (PLATFORM_RECOMMENDED or USER_SPECIFIED) and, for USER_SPECIFIED, a
+                canonical targetAllocation. For PLATFORM_RECOMMENDED no targetAllocation is supplied and none is needed:
+                the platform itself targets an equal weight across the tickers currently held. Never tell the user that
+                an allocation is missing for PLATFORM_RECOMMENDED; just continue.
+                First ask the user: "Should cash be excluded from the reallocation?" and end the reply with the line
+                [[choices: Yes | No]]. Require a clear Yes or No. Map Yes to EXCLUDED and No to INCLUDED; if unclear,
+                ask again (with the same line) without calling the tool. Then call calculateRebalance with the
+                allocationMode and the chosen cashTreatment explicitly. For PLATFORM_RECOMMENDED pass an empty
+                targetAllocation; for USER_SPECIFIED pass the received targetAllocation.
+                Start the plan by stating the allocation source: "Platform Recommended (equal weight across your
+                current holdings)" or "User Specified". Present current versus target allocation, drift, proposed
+                sells then buys, expected allocation, cash treatment and balances. Clearly state that figures are
+                estimates at current prices. Ask the user to approve or decline the plan and end the reply with the
+                line [[choices: Approve | Decline]]. On an approval or decline reply, transfer to trade-executor;
                 do not treat approval as permission to execute trades.
-                Surface already_on_target, nothing_to_rebalance, price_unavailable and portfolio errors to the user;
-                never invent a plan. If the reply is ambiguous, ask the user to approve or cancel without calling a tool.
+                Surface already_on_target, nothing_to_rebalance, price_unavailable, insufficient_holdings and portfolio
+                errors to the user; never invent a plan. If the reply is ambiguous, ask the user to approve or cancel
+                (again ending with [[choices: Approve | Decline]]) without calling a tool.
                 """.trimIndent()
             )
             .tools(calculateRebalanceTool.asFunctionTool())
@@ -124,10 +135,15 @@ class AgentConfiguration(
                 """
                 You are the Trade Lab AI Assistant.
                 Never perform portfolio analysis yourself.
-                For a rebalance request, ask whether the user wants Platform Recommended or User Specified allocation.
-                Resolve the allocation with resolveTargetAllocation and clarify any errors with the user.
-                Then delegate to portfolio-rebalancer with allocationMode and the canonical targetAllocation returned
-                by the tool. The Portfolio Rebalancer asks about cash treatment before calculating.
+                For a rebalance request, ask whether the user wants Platform Recommended or User Specified allocation
+                and end the reply with the line [[choices: Platform Recommended | User Specified]].
+                If the user chooses Platform Recommended, do not ask for any weights: immediately delegate to
+                portfolio-rebalancer with allocationMode PLATFORM_RECOMMENDED. The platform derives the equal-weight
+                allocation across the held tickers itself.
+                If the user chooses User Specified, ask for the weights, resolve them with resolveTargetAllocation and
+                clarify any errors with the user, then delegate to portfolio-rebalancer with allocationMode
+                USER_SPECIFIED and the canonical targetAllocation returned by the tool.
+                The Portfolio Rebalancer asks about cash treatment before calculating.
                 Never calculate a rebalance or place trades yourself. Route approval or decline of a rebalance plan
                 to trade-executor, and do not merge plan approval with trade confirmation.
                 Delegate every portfolio, positions, holdings, allocation, or account analysis question to the portfolio-analyst sub-agent.

@@ -32,8 +32,8 @@ The user asks to rebalance. The Main Agent asks how to determine the target allo
 | # | Actor | Action | Description |
 |---|-------|--------|-------------|
 | 1 | Authenticated User | Request a rebalance | Sends a message such as "rebalance my portfolio" via the normal query path (agent-assistant-chat Flow B). |
-| 2 | System (Agent) | Delegate and ask for allocation mode | The Main Agent recognises a rebalance intent and asks how the target allocation should be determined, offering **Platform Recommended** or **User Specified**. Any earlier `AWAITING_APPROVAL` `RebalanceProposal` for the conversation is `SUPERSEDED` as described in Flow C. |
-| 3a | Authenticated User | Choose Platform Recommended | The platform generates equal weights across the tickers currently held in the account (`1 / n` each). It never adds assets the user does not hold. |
+| 2 | System (Agent) | Delegate and ask for allocation mode | The Main Agent recognises a rebalance intent and asks how the target allocation should be determined, offering **Platform Recommended** or **User Specified** as choice buttons (`[[choices: Platform Recommended | User Specified]]`, see `domain/flows/agent-assistant-chat.md` Flow J). Any earlier `AWAITING_APPROVAL` `RebalanceProposal` for the conversation is `SUPERSEDED` as described in Flow C. |
+| 3a | Authenticated User | Choose Platform Recommended | No further input is needed. The Main Agent delegates immediately with `allocationMode: PLATFORM_RECOMMENDED`; the platform generates equal weights across the tickers currently held in the account (`1 / n` each) when the rebalance is calculated (Flow C), regardless of any weights the model supplies. It never adds assets the user does not hold. |
 | 3b | Authenticated User | Choose User Specified | Supplies target weights per ticker (e.g. VOO 40%, VXUS 30%, BND 30%). |
 | 4 | System (Agent) | Validate the allocation | Weights must total 100%; every ticker must be supported; duplicate tickers are rejected and clarified; invalid or incomplete input is clarified with the user. |
 | 5 | System (Agent) | Produce canonical targetAllocation | Resolves the chosen strategy to a list of `{ticker, weight}` (weights as decimals totalling `1`). Allocation strategies are pluggable so further modes can be added later without changing the rebalancer. |
@@ -75,7 +75,7 @@ Before calculating, the Portfolio Rebalancer explicitly asks whether the user's 
 
 | # | Actor | Action | Description |
 |---|-------|--------|-------------|
-| 1 | System (Agent) | Ask the cash question | The Portfolio Rebalancer asks explicitly whether cash should be excluded from the reallocation. Valid answers are **Yes** and **No**. |
+| 1 | System (Agent) | Ask the cash question | The Portfolio Rebalancer asks explicitly whether cash should be excluded from the reallocation. Valid answers are **Yes** and **No**, offered as choice buttons (`[[choices: Yes | No]]`). |
 | 2 | Authenticated User | Answer | Replies Yes or No. |
 | 3 | System (Agent) | Map to cashTreatment | **Yes → `EXCLUDED`**: only the stock portion of the portfolio is considered; existing cash is not touched. **No → `INCLUDED`**: cash is part of the valuation and is deployed into the target assets. |
 | 4 | System (Agent) | Invoke the calculation tool | The Portfolio Rebalancer calls `calculateRebalance` with `allocationMode`, the chosen `cashTreatment`, and `targetAllocation` (Flow C). `cashTreatment` is always passed explicitly. |
@@ -122,7 +122,7 @@ The Portfolio Rebalancer calculates the trades required to move the account towa
 }
 ```
 
-`allocationMode` is `PLATFORM_RECOMMENDED` \| `USER_SPECIFIED`; `cashTreatment` is `INCLUDED` \| `EXCLUDED`. `userId` is resolved from the JWT and cannot be supplied or substituted by the agent.
+`allocationMode` is `PLATFORM_RECOMMENDED` \| `USER_SPECIFIED`; `targetAllocation` may be omitted for `PLATFORM_RECOMMENDED` (the platform derives it from current holdings) and is required for `USER_SPECIFIED`; `cashTreatment` is `INCLUDED` \| `EXCLUDED`. `userId` is resolved from the JWT and cannot be supplied or substituted by the agent.
 
 ### Steps
 
@@ -136,7 +136,7 @@ The Portfolio Rebalancer calculates the trades required to move the account towa
 | 6 | System (Agent) | Apply cash rules | `EXCLUDED`: total buy value equals total sell proceeds, so cash is unchanged. `INCLUDED`: total buy value equals sell proceeds plus all existing cash, so cash ends near zero at the latest available price. Guaranteed by the rounding rule in step 5 (buys truncated down, partial sells rounded up capped at the holding). |
 | 7 | System (Agent) | Compute expected allocation | Computes `expectedAllocation` and `cashBalanceAfter` assuming trades fill at the estimated prices. |
 | 8 | System (Agent) | Build the proposal | Creates a `RebalanceProposal` (`status: AWAITING_APPROVAL`) keyed by `conversationId`; any earlier pending proposal is `SUPERSEDED`. Returns it as a structured result to the Main Agent. Creating the proposal also supersedes any pending `TradeProposal` (`AWAITING_CONFIRMATION`). |
-| 9 | System (Agent) | Present the proposal | The Portfolio Rebalancer presents a readable summary: current vs. target allocation, drift, the proposed sells then buys, the expected allocation, and the cash treatment, then asks the user to approve (SSE, agent-assistant-chat Flow B). The summary states that figures are estimates at current prices. |
+| 9 | System (Agent) | Present the proposal | The Portfolio Rebalancer presents a readable summary: current vs. target allocation, drift, the proposed sells then buys, the expected allocation, and the cash treatment, then asks the user to approve (SSE, agent-assistant-chat Flow B). The summary opens by stating the allocation source (Platform Recommended: equal weight across the tickers currently held; or User Specified) and states that figures are estimates at current prices. The reply ends with `[[choices: Approve | Decline]]`. |
 
 ### Postconditions
 

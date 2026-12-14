@@ -211,4 +211,50 @@ describe('AssistantChatPopup', () => {
 
     expect(sendMessage).toHaveBeenCalledWith('What is my P&L?')
   })
+
+  it('AssistantChatPopup - latest reply with choices - clicking an option sends its label', async () => {
+    const user = userEvent.setup()
+    const sendMessage = vi.fn().mockResolvedValue(true)
+    mockUseAgentChat.mockReturnValue({
+      error: null,
+      hasSelectedAccount: true,
+      isSending: false,
+      sendMessage,
+      clearError: vi.fn(),
+    })
+    useAgentStore.setState({
+      isOpen: true,
+      conversationId: 'conv-1',
+      transcript: [
+        { id: '1', role: 'user', text: 'Rebalance', isStreaming: false },
+        {
+          id: '2',
+          role: 'assistant',
+          text: 'How should the target be set?\n[[choices: Platform Recommended | User Specified]]',
+          isStreaming: false,
+        },
+      ],
+    })
+
+    render(<AssistantChatPopup />)
+
+    await user.click(screen.getByRole('button', { name: 'Platform Recommended' }))
+
+    expect(sendMessage).toHaveBeenCalledWith('Platform Recommended')
+  })
+
+  it('AssistantChatPopup - choices followed by a user reply - no buttons remain', () => {
+    useAgentStore.setState({
+      isOpen: true,
+      conversationId: 'conv-1',
+      transcript: [
+        { id: '2', role: 'assistant', text: 'Exclude cash?\n[[choices: Yes | No]]', isStreaming: false },
+        { id: '3', role: 'user', text: 'Yes', isStreaming: false },
+      ],
+    })
+
+    render(<AssistantChatPopup />)
+
+    expect(screen.queryByRole('button', { name: 'No' })).not.toBeInTheDocument()
+  })
 })

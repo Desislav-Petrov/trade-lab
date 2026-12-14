@@ -1,5 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { AssistantMessage } from './AssistantMessage'
 
 describe('AssistantMessage', () => {
@@ -59,5 +59,56 @@ describe('AssistantMessage', () => {
 
     expect(screen.getByText('Streaming reply…')).toBeInTheDocument()
     expect(screen.getByText('Streaming…')).toBeInTheDocument()
+  })
+
+  it('AssistantMessage - choices marker - hides marker and sends the clicked label', () => {
+    const onChoose = vi.fn()
+    render(
+      <AssistantMessage
+        turn={{
+          id: '3',
+          role: 'assistant',
+          text: 'Approve this plan?\n\n[[choices: Approve | Decline]]',
+          isStreaming: false,
+        }}
+        onChoose={onChoose}
+      />,
+    )
+
+    expect(screen.queryByText(/choices:/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }))
+    expect(onChoose).toHaveBeenCalledWith('Decline')
+  })
+
+  it('AssistantMessage - choices marker on a non-latest turn - hides marker without buttons', () => {
+    render(
+      <AssistantMessage
+        turn={{
+          id: '4',
+          role: 'assistant',
+          text: 'Exclude cash?\n[[choices: Yes | No]]',
+          isStreaming: false,
+        }}
+      />,
+    )
+
+    expect(screen.queryByText(/choices:/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('AssistantMessage - streaming turn - shows no buttons yet', () => {
+    render(
+      <AssistantMessage
+        turn={{
+          id: '5',
+          role: 'assistant',
+          text: 'Exclude cash?\n[[choices: Yes | No]]',
+          isStreaming: true,
+        }}
+        onChoose={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 })

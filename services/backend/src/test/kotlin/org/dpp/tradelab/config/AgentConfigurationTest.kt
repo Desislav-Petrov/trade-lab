@@ -89,6 +89,7 @@ class AgentConfigurationTest : FunSpec({
         tradeExecutor.instruction().toString() shouldContain "no_pending_rebalance"
         tradeExecutor.instruction().toString() shouldContain "wait for one explicit confirmation"
         tradeExecutor.instruction().toString() shouldContain "continue/report failures individually"
+        tradeExecutor.instruction().toString() shouldContain "[[choices: Confirm | Decline]]"
     }
 
     test("portfolioRebalancerAgent_registersOnlyCalculationTool_andRoutesApproval") {
@@ -100,6 +101,10 @@ class AgentConfigurationTest : FunSpec({
         rebalancer.instruction().toString() shouldContain "Should cash be excluded"
         rebalancer.instruction().toString() shouldContain "Map Yes to EXCLUDED"
         rebalancer.instruction().toString() shouldContain "No to INCLUDED"
+        rebalancer.instruction().toString() shouldContain "[[choices: Yes | No]]"
+        rebalancer.instruction().toString() shouldContain "[[choices: Approve | Decline]]"
+        rebalancer.instruction().toString() shouldContain "Never tell the user that"
+        rebalancer.instruction().toString() shouldContain "Platform Recommended (equal weight across your"
     }
 
     test("mainAgent_registersSubAgents_andDelegatesTradesAndPortfolioAnalysis") {
@@ -114,6 +119,8 @@ class AgentConfigurationTest : FunSpec({
         mainAgent.tools().blockingGet().map { it.name() } shouldBe listOf("resolveTargetAllocation")
         mainAgent.instruction().toString() shouldContain "asks about cash treatment"
         mainAgent.instruction().toString() shouldNotContain "Should cash be excluded from the reallocation?"
+        mainAgent.instruction().toString() shouldContain "[[choices: Platform Recommended | User Specified]]"
+        mainAgent.instruction().toString() shouldContain "do not ask for any weights"
         mainAgent.instruction().toString() shouldContain "Never perform portfolio analysis yourself"
         mainAgent.instruction().toString() shouldContain "Delegate every portfolio"
         mainAgent.instruction().toString() shouldContain "Delegate every request to buy or sell stocks"

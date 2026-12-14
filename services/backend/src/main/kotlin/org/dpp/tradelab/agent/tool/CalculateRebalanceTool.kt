@@ -4,6 +4,7 @@ import com.google.adk.tools.FunctionTool
 import com.google.adk.tools.ToolContext
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonProperty
+import org.dpp.tradelab.agent.exception.InsufficientHoldingsForRecommendationException
 import org.dpp.tradelab.agent.exception.InvalidTargetAllocationException
 import org.dpp.tradelab.agent.exception.NothingToRebalanceException
 import org.dpp.tradelab.agent.exception.RebalancePriceUnavailableException
@@ -48,14 +49,14 @@ class CalculateRebalanceTool(private val planning: RebalancePlanningService) {
         toolContext: ToolContext,
         allocationMode: String,
         cashTreatment: String?,
-        targetAllocation: List<WeightInput>
+        targetAllocation: List<WeightInput>?
     ): Result {
         val scope = TradeToolScope.from(toolContext)
         val cash = CashTreatment.entries.find { it.name == cashTreatment }
             ?: return error("invalid_cash_treatment", "Choose whether cash is included or excluded.")
-        val mode = AllocationMode.entries.find { it.name == allocationMode }
+        val mode = AllocationMode.entries.find { it.name == allocationMode.trim().uppercase().replace(' ', '_') }
             ?: return error("invalid_target_allocation", "Choose a valid allocation mode.")
-        val allocation = targetAllocation.map {
+        val allocation = targetAllocation?.map {
             TargetWeight(it.ticker, it.weight.toBigDecimalOrNull()
                 ?: return error("invalid_target_allocation", "Provide a valid weight for each ticker.", "INCOMPLETE_ALLOCATION"))
         }
@@ -73,6 +74,8 @@ class CalculateRebalanceTool(private val planning: RebalancePlanningService) {
             }
         } catch (ex: InvalidTargetAllocationException) {
             error("invalid_target_allocation", ex.message ?: "Invalid target allocation.", ex.violation.name)
+        } catch (ex: InsufficientHoldingsForRecommendationException) {
+            error("insufficient_holdings", ex.message ?: "At least two holdings are needed.")
         } catch (ex: NothingToRebalanceException) {
             error("nothing_to_rebalance", "There is nothing to rebalance.")
         } catch (ex: RebalancePriceUnavailableException) {
