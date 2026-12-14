@@ -54,7 +54,7 @@ class RebalanceApprovalServiceTest : FunSpec({
         val old = trades.propose(state, conversationId, userId, accountId, listOf(TradeOrderInput("X", "BUY", "1")))
         plans.create(state, plan)
         val result = service.respond(state, conversationId, userId, accountId, true) as ApprovalOutcome.TradeProposed
-        result.tradeProposal.source shouldBe TradeProposalSource.REBALANCE
+        result.tradeProposal.source shouldBe TradeProposalSource.PORTFOLIO_REBALANCE
         result.tradeProposal.status shouldBe ProposalStatus.AWAITING_CONFIRMATION
         result.tradeProposal.conversationId shouldBe conversationId
         result.tradeProposal.userId shouldBe userId

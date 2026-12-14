@@ -21,8 +21,8 @@ class TradeProposalService {
     }
 
     enum class TradeProposalSource {
-        USER_REQUEST,
-        REBALANCE
+        USER_TRADE_REQUEST,
+        PORTFOLIO_REBALANCE
     }
 
     enum class OutcomeStatus {
@@ -58,7 +58,7 @@ class TradeProposalService {
         val status: ProposalStatus,
         val createdAt: Instant,
         val updatedAt: Instant,
-        val source: TradeProposalSource = TradeProposalSource.USER_REQUEST
+        val source: TradeProposalSource = TradeProposalSource.USER_TRADE_REQUEST
     )
 
     fun propose(
@@ -67,7 +67,7 @@ class TradeProposalService {
         userId: UUID,
         accountId: UUID,
         orders: List<TradeOrderInput>,
-        source: TradeProposalSource = TradeProposalSource.USER_REQUEST
+        source: TradeProposalSource = TradeProposalSource.USER_TRADE_REQUEST
     ): TradeProposal {
         require(orders.isNotEmpty()) { "A trade proposal must contain at least one order." }
         val parsedQuantities = orders.map { order ->
@@ -189,7 +189,7 @@ class TradeProposalService {
             )
         },
         "status" to proposal.status.name,
-        "source" to proposal.source.name,
+        "source" to proposal.source.toStateValue(),
         "createdAt" to proposal.createdAt.toString(),
         "updatedAt" to proposal.updatedAt.toString()
     )
@@ -224,8 +224,8 @@ class TradeProposalService {
             accountId = UUID.fromString(value.requiredString("accountId")),
             orders = orders,
             status = ProposalStatus.valueOf(value.requiredString("status")),
-            source = value.optionalString("source")?.let(TradeProposalSource::valueOf)
-                ?: TradeProposalSource.USER_REQUEST,
+            source = value.optionalString("source")?.let(::tradeProposalSourceFromState)
+                ?: TradeProposalSource.USER_TRADE_REQUEST,
             createdAt = Instant.parse(value.requiredString("createdAt")),
             updatedAt = Instant.parse(value.requiredString("updatedAt"))
         )
@@ -245,4 +245,15 @@ class TradeProposalService {
 
     private fun Map<*, *>.optionalString(key: String): String? =
         (this[key] as? String)
+
+    private fun TradeProposalSource.toStateValue(): String = when (this) {
+        TradeProposalSource.USER_TRADE_REQUEST -> "USER_REQUEST"
+        TradeProposalSource.PORTFOLIO_REBALANCE -> "REBALANCE"
+    }
+
+    private fun tradeProposalSourceFromState(value: String): TradeProposalSource = when (value) {
+        "USER_REQUEST", "USER_TRADE_REQUEST" -> TradeProposalSource.USER_TRADE_REQUEST
+        "REBALANCE", "PORTFOLIO_REBALANCE" -> TradeProposalSource.PORTFOLIO_REBALANCE
+        else -> error("Invalid trade proposal source: $value")
+    }
 }

@@ -48,9 +48,14 @@ class TradeProposalServiceTest : FunSpec({
     }
 
     test("propose_sources_roundTrip") {
-        for (source in TradeProposalSource.entries) {
+        val sourceStateValues = mapOf(
+            TradeProposalSource.USER_TRADE_REQUEST to "USER_REQUEST",
+            TradeProposalSource.PORTFOLIO_REBALANCE to "REBALANCE"
+        )
+        for ((source, stateValue) in sourceStateValues) {
             val proposal = service.propose(state, conversationId, userId, accountId, orders, source)
             proposal.source shouldBe source
+            (state[TradeProposalService.PROPOSAL_STATE_KEY] as Map<*, *>)["source"] shouldBe stateValue
             service.getProposal(state) shouldBe proposal
         }
     }
@@ -60,7 +65,7 @@ class TradeProposalServiceTest : FunSpec({
         val stored = state[TradeProposalService.PROPOSAL_STATE_KEY] as Map<*, *>
         state[TradeProposalService.PROPOSAL_STATE_KEY] = stored.filterKeys { it != "source" }
 
-        service.getProposal(state)?.source shouldBe TradeProposalSource.USER_REQUEST
+        service.getProposal(state)?.source shouldBe TradeProposalSource.USER_TRADE_REQUEST
     }
 
     test("supersedePending_awaitingProposal_marksSuperseded") {

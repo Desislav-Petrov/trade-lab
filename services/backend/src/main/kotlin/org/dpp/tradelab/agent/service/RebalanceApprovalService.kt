@@ -31,7 +31,12 @@ class RebalanceApprovalService(
         }
         val trades = proposal.trades.map { TradeOrderInput(it.ticker, it.side.name, it.quantity.toPlainString()) }
         val tradeProposal = tradeProposals.propose(
-            state, proposal.conversationId, proposal.userId, proposal.accountId, trades, TradeProposalSource.REBALANCE
+            state,
+            proposal.conversationId,
+            proposal.userId,
+            proposal.accountId,
+            trades,
+            TradeProposalSource.PORTFOLIO_REBALANCE
         )
         rebalanceProposals.approve(state)
         return ApprovalOutcome.TradeProposed(tradeProposal)
