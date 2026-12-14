@@ -24,6 +24,7 @@ import org.dpp.tradelab.portfolio.exception.PortfolioAccountNotFoundException
 import org.dpp.tradelab.portfolio.exception.PortfolioBalanceUnavailableException
 import org.dpp.tradelab.portfolio.exception.PortfolioPriceUnavailableException
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
@@ -65,6 +66,18 @@ class CalculateRebalanceToolTest : FunSpec({
         result.plan?.figuresAreEstimates shouldBe true
         result.plan?.baseValue shouldBe "10.00"
         tool.asFunctionTool().declaration().get().name().orElseThrow() shouldBe "calculateRebalance"
+    }
+
+    test("calculateRebalance_platformRecommendedWithoutAllocation_isAccepted") {
+        doReturn(PlanningOutcome.Proposed(proposal)).whenever(planning).plan(any(), any(), any(), any(), any(), any(), anyOrNull())
+        tool.calculateRebalance(context(), "Platform Recommended", "INCLUDED", null).status shouldBe "proposed"
+        tool.calculateRebalance(context(), "PLATFORM_RECOMMENDED", "EXCLUDED", emptyList()).status shouldBe "proposed"
+    }
+
+    test("calculateRebalance_insufficientHoldings_returnsStructuredError") {
+        doThrow(org.dpp.tradelab.agent.exception.InsufficientHoldingsForRecommendationException())
+            .whenever(planning).plan(any(), any(), any(), any(), any(), any(), anyOrNull())
+        tool.calculateRebalance(context(), "PLATFORM_RECOMMENDED", "INCLUDED", null).error?.type shouldBe "insufficient_holdings"
     }
 
     test("calculateRebalance_alreadyOnTarget_hasNoPlan") {

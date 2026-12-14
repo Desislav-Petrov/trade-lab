@@ -1,5 +1,6 @@
 package org.dpp.tradelab.agent.service
 
+import org.dpp.tradelab.agent.exception.InvalidTargetAllocationException
 import org.dpp.tradelab.agent.exception.NothingToRebalanceException
 import org.dpp.tradelab.agent.exception.RebalancePriceUnavailableException
 import org.dpp.tradelab.agent.service.RebalanceCalculationService.Holding
@@ -36,8 +37,16 @@ class RebalancePlanningService(
         accountId: UUID,
         allocationMode: AllocationMode,
         cashTreatment: CashTreatment,
-        targetAllocation: List<TargetWeight>
+        requestedAllocation: List<TargetWeight>?
     ): PlanningOutcome {
+        val targetAllocation = when (allocationMode) {
+            AllocationMode.PLATFORM_RECOMMENDED -> allocations.resolvePlatformRecommended(accountId, userId).targetAllocation
+            AllocationMode.USER_SPECIFIED -> requestedAllocation?.takeIf { it.isNotEmpty() }
+                ?: throw InvalidTargetAllocationException(
+                    InvalidTargetAllocationException.Violation.INCOMPLETE_ALLOCATION,
+                    "A target allocation is required for a user-specified rebalance."
+                )
+        }
         allocations.validateCanonical(targetAllocation)
         val portfolioView = portfolio.getHoldings(accountId, userId)
         val holdings = portfolioView.holdings.filter { it.quantity > BigDecimal.ZERO }

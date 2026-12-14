@@ -60,6 +60,46 @@ describe('queryAgent', () => {
     expect(onError).not.toHaveBeenCalled()
   })
 
+  it('queryAgent - whitespace and numeric chunks - preserves them exactly', async () => {
+    const onToken = vi.fn()
+    const encoder = new TextEncoder()
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode(
+                  'data: Here\n\ndata:  is\n\ndata:  the\n\ndata: 2\n\ndata: .\ndata:  Next\n\ndata: \ndata: | A | B |\n\n',
+                ),
+              )
+              controller.close()
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+      ),
+    )
+
+    await queryAgent(
+      { accountId: 'acc-1', conversationId: 'conv-1', message: 'Hello' },
+      onToken,
+      vi.fn(),
+      vi.fn(),
+    )
+
+    expect(onToken.mock.calls.map(([token]) => token)).toEqual([
+      'Here',
+      ' is',
+      ' the',
+      '2',
+      '.\n Next',
+      '\n| A | B |',
+    ])
+  })
+
   it('queryAgent - trade executed event - emits account signal without a token', async () => {
     const onToken = vi.fn()
     const onTradeExecuted = vi.fn()

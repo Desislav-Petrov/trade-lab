@@ -1,10 +1,14 @@
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
+import { parseReply } from '../lib/choices'
 import type { Turn } from '../types/agent'
 
 export interface AssistantMessageProps {
   turn: Turn
+  onChoose?: (choice: string) => void
+  choicesDisabled?: boolean
 }
 
 const markdownComponents: Components = {
@@ -75,9 +79,10 @@ const markdownComponents: Components = {
   ),
 }
 
-export function AssistantMessage({ turn }: AssistantMessageProps) {
+export function AssistantMessage({ turn, onChoose, choicesDisabled = false }: AssistantMessageProps) {
   const isUser = turn.role === 'user'
-  const text = turn.text || (turn.isStreaming ? 'Streaming reply…' : '')
+  const parsed = isUser ? { text: turn.text, choices: [] } : parseReply(turn.text, turn.isStreaming)
+  const text = parsed.text || (turn.isStreaming ? 'Streaming reply…' : '')
 
   return (
     <div className={cn('flex w-full', isUser ? 'justify-end' : 'justify-start')}>
@@ -95,6 +100,22 @@ export function AssistantMessage({ turn }: AssistantMessageProps) {
           <ReactMarkdown components={markdownComponents} remarkPlugins={[remarkGfm]}>
             {text}
           </ReactMarkdown>
+        )}
+        {onChoose && parsed.choices.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {parsed.choices.map((choice) => (
+              <Button
+                key={choice}
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={choicesDisabled}
+                onClick={() => onChoose(choice)}
+              >
+                {choice}
+              </Button>
+            ))}
+          </div>
         )}
         {turn.isStreaming && (
           <span className="mt-1 block text-[10px] text-[var(--color-text-muted)]">Streaming…</span>

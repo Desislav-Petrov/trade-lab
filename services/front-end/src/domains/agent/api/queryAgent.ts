@@ -14,34 +14,6 @@ type ErrorHandler = (error: Error) => void
 type DoneHandler = () => void
 type TradeExecutedHandler = (accountId: string) => void
 
-function extractToken(data: string): string {
-  const trimmed = data.trim()
-  if (trimmed.length === 0 || trimmed === '[DONE]') return ''
-
-  try {
-    const parsed = JSON.parse(trimmed) as
-      | string
-      | {
-          token?: string
-          content?: string
-          reply?: string
-          message?: string
-          delta?: { content?: string }
-        }
-
-    if (typeof parsed === 'string') return parsed
-    if (typeof parsed.token === 'string') return parsed.token
-    if (typeof parsed.content === 'string') return parsed.content
-    if (typeof parsed.reply === 'string') return parsed.reply
-    if (typeof parsed.message === 'string') return parsed.message
-    if (typeof parsed.delta?.content === 'string') return parsed.delta.content
-  } catch {
-    return trimmed
-  }
-
-  return ''
-}
-
 function extractTradeExecutedAccountId(data: string): string | null {
   try {
     const parsed: unknown = JSON.parse(data)
@@ -61,6 +33,13 @@ function extractTradeExecutedAccountId(data: string): string | null {
   return null
 }
 
+// Per the SSE spec only one leading space after "data:" is a separator; any further
+// whitespace belongs to the streamed token and must be preserved.
+function stripSingleLeadingSpace(line: string): string {
+  const value = line.slice(5)
+  return value.startsWith(' ') ? value.slice(1) : value
+}
+
 function flushSseBuffer(
   buffer: string,
   onToken: TokenHandler,
@@ -73,14 +52,14 @@ function flushSseBuffer(
   const remainder = flushAll ? '' : (parts[parts.length - 1] ?? '')
 
   completeEvents.forEach((eventBlock) => {
-    const lines = eventBlock.split('\n').map((line) => line.trimStart())
+    const lines = eventBlock.split('\n')
     const eventTypes = lines
       .filter((line) => line.startsWith('event:'))
       .map((line) => line.slice(6).trim())
     const eventType = eventTypes[eventTypes.length - 1]
     const data = lines
       .filter((line) => line.startsWith('data:'))
-      .map((line) => line.slice(5).trimStart())
+      .map(stripSingleLeadingSpace)
       .join('\n')
 
     if (eventType === 'trade-executed') {
@@ -89,8 +68,7 @@ function flushSseBuffer(
       return
     }
 
-    const token = extractToken(data)
-    if (token.length > 0) onToken(token)
+    if (data.length > 0) onToken(data)
   })
 
   return remainder

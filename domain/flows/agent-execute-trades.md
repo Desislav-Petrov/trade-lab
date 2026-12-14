@@ -56,7 +56,7 @@ confirmation. No order is placed in this flow.
 | 2 | System (Agent) | Delegate to Trade Executor | The Main Agent recognises a trade-execution intent and delegates to the Trade Executor; it never places trades itself. |
 | 3 | System (Agent) | Parse into a batch | The Trade Executor parses the message into an ordered list of `MARKET` orders, each with `ticker`, `side` (`BUY` / `SELL`), and `quantity`. |
 | 4 | System (Agent) | Generate idempotency keys | Generates one `idempotencyKey` per parsed order and builds a `TradeProposal` (`status: AWAITING_CONFIRMATION`) keyed by `conversationId`, scoped to the conversation's `accountId` and JWT-resolved `userId`. Any earlier pending proposal for the conversation is `SUPERSEDED`. When the batch originates from an approved `RebalanceProposal`, the proposal is built from that plan's trades instead of from a parsed message (`source: REBALANCE`); see `domain/flows/agent-rebalance-portfolio.md` Flow E. Creating a `USER_REQUEST` proposal also supersedes any pending `RebalanceProposal` for the conversation; creating a `RebalanceProposal` supersedes a pending `TradeProposal`. |
-| 5 | System (Agent) | Stream the proposal | Streams back a readable summary of the batch (each order's side, quantity, ticker, and the target account) and asks the user to confirm. |
+| 5 | System (Agent) | Stream the proposal | Streams back a readable summary of the batch (each order's side, quantity, ticker, and the target account) and asks the user to confirm. The reply ends with `[[choices: Confirm | Decline]]` (see `domain/flows/agent-assistant-chat.md` Flow J). |
 | 6 | Guest Browser | Render the proposal | Renders the proposal in the popup and awaits the user's reply. |
 
 ### Postconditions

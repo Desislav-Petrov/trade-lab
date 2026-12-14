@@ -65,6 +65,11 @@ export function AssistantChatPopup({ className }: AssistantChatPopupProps) {
     }
   }
 
+  function handleChoose(choice: string) {
+    clearError()
+    void sendMessage(choice)
+  }
+
   function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key !== 'Enter' || event.shiftKey) return
     event.preventDefault()
@@ -128,7 +133,14 @@ export function AssistantChatPopup({ className }: AssistantChatPopupProps) {
                   Start a conversation with the assistant.
                 </p>
               ) : (
-                transcript.map((turn) => <AssistantMessage key={turn.id} turn={turn} />)
+                transcript.map((turn, index) => (
+                  <AssistantMessage
+                    key={turn.id}
+                    turn={turn}
+                    onChoose={index === transcript.length - 1 ? handleChoose : undefined}
+                    choicesDisabled={!hasSelectedAccount || isSending}
+                  />
+                ))
               )}
             </div>
 

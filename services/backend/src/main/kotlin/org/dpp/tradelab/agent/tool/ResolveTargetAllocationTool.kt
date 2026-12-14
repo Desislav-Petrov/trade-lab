@@ -35,7 +35,7 @@ class ResolveTargetAllocationTool(private val allocations: TargetAllocationServi
     fun resolveTargetAllocation(toolContext: ToolContext, allocationMode: String, weights: List<WeightInput>?): Result {
         val scope = TradeToolScope.from(toolContext)
         return try {
-            val resolved = when (allocationMode) {
+            val resolved = when (allocationMode.trim().uppercase(Locale.ROOT).replace(' ', '_')) {
                 AllocationMode.USER_SPECIFIED.name -> allocations.resolveUserSpecified(
                     (weights ?: emptyList()).map { TargetAllocationService.UserWeight(it.ticker, it.percent.toBigDecimalOrNull()) }
                 )

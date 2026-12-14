@@ -81,6 +81,40 @@ class RebalancePlanningServiceTest : FunSpec({
         (state[RebalanceProposalService.SUPERSEDED_PROPOSAL_STATE_KEY] as Map<*, *>)["status"] shouldBe "SUPERSEDED"
     }
 
+    test("plan_platformRecommended_derivesEqualWeightsFromHoldingsIgnoringSuppliedAllocation") {
+        val second = PortfolioHoldingsView.StockHolding(
+            "C", BigDecimal.ONE, BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN,
+            BigDecimal.TEN, null, BigDecimal.ZERO
+        )
+        whenever(portfolio.getHoldings(accountId, userId)).thenReturn(view(holding, second))
+        val result = service.plan(
+            state, conversationId, userId, accountId, AllocationMode.PLATFORM_RECOMMENDED,
+            CashTreatment.INCLUDED, null
+        ) as PlanningOutcome.Proposed
+        result.proposal.allocationMode shouldBe AllocationMode.PLATFORM_RECOMMENDED
+        result.proposal.targetAllocation.map { it.ticker to it.weight.compareTo(BigDecimal("0.5")) } shouldBe
+            listOf("A" to 0, "C" to 0)
+    }
+
+    test("plan_platformRecommendedWithOneHolding_throwsInsufficientHoldings") {
+        shouldThrow<org.dpp.tradelab.agent.exception.InsufficientHoldingsForRecommendationException> {
+            service.plan(
+                state, conversationId, userId, accountId, AllocationMode.PLATFORM_RECOMMENDED,
+                CashTreatment.INCLUDED, null
+            )
+        }
+    }
+
+    test("plan_userSpecifiedWithoutAllocation_throwsIncomplete") {
+        shouldThrow<InvalidTargetAllocationException> {
+            service.plan(
+                state, conversationId, userId, accountId, AllocationMode.USER_SPECIFIED,
+                CashTreatment.INCLUDED, null
+            )
+        }
+        verify(portfolio, never()).getHoldings(any(), any())
+    }
+
     test("plan_alreadyOnTarget_supersedesOnlyRebalance") {
         createPending()
         trades.propose(state, conversationId, userId, accountId, listOf(TradeOrderInput("A", "BUY", "1")))
