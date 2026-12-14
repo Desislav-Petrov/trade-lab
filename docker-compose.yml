@@ -9,8 +9,14 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
       - SPRING_H2_CONSOLE_ENABLED=true
-      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-not-configured}
-      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-not-configured}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID must be set}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET must be set}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:?GITHUB_CLIENT_ID must be set}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:?GITHUB_CLIENT_SECRET must be set}
+      - FINNHUB_API_KEY=${FINNHUB_API_KEY:?FINNHUB_API_KEY must be set}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:?GOOGLE_API_KEY must be set}
+      - GEMINI_MODEL=${GEMINI_MODEL:?GEMINI_MODEL must be set}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
       interval: 30s

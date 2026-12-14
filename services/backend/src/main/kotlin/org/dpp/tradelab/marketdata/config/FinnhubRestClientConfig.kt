@@ -22,6 +22,10 @@ class FinnhubRestClientConfig(
     @Value("\${finnhub.api-key}") private val apiKey: String
 ) {
 
+    init {
+        require(apiKey.isNotBlank()) { "finnhub.api-key must be configured" }
+    }
+
     @Bean("finnhubRestClient")
     fun finnhubRestClient(): RestClient =
         RestClient.builder()

@@ -31,15 +31,13 @@ spring:
       client:
         registration:
           google:
-            # In production supply GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET via environment variables.
-            # Defaults below allow the application context to start in local/test environments
-            # without real Google credentials; OAuth2 login will not function until real values are set.
-            client-id: ${GOOGLE_CLIENT_ID:not-configured}
-            client-secret: ${GOOGLE_CLIENT_SECRET:not-configured}
+            # Credentials have no defaults: the application fails to start if any of them is unset.
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
             scope: openid,email,profile
           github:
-            client-id: ${GITHUB_CLIENT_ID:not-configured}
-            client-secret: ${GITHUB_CLIENT_SECRET:not-configured}
+            client-id: ${GITHUB_CLIENT_ID}
+            client-secret: ${GITHUB_CLIENT_SECRET}
             scope: read:user,user:email
         provider:
           google:
@@ -87,9 +85,9 @@ app:
     enable-synthetic-data: ${ENABLE_SYNTHETIC_DATA:true}
     enable-real-data: ${ENABLE_REAL_DATA:true}
   jwt:
-    secret: ${JWT_SECRET:dev-only-secret-change-me-in-production-32c}
+    secret: ${JWT_SECRET}
   agent:
-    api-key: ${GOOGLE_API_KEY:${GEMINI_API_KEY:}}
+    api-key: ${GOOGLE_API_KEY:${GEMINI_API_KEY}}
     model: ${GEMINI_MODEL:}
     # Max seconds to wait for a model chunk before failing the stream with a
     # logged error instead of hanging the SSE connection indefinitely.
@@ -104,4 +102,4 @@ app:
     allowed-origins: ${FRONTEND_ORIGINS:${FRONTEND_ORIGIN:http://localhost:5173,http://127.0.0.1:5173}}
 
 finnhub:
-  api-key: ${FINNHUB_API_KEY:demo}
+  api-key: ${FINNHUB_API_KEY}
