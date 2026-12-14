@@ -28,7 +28,7 @@ class AgentConfigurationTest : FunSpec({
     )
     val portfolioHoldingsTool = PortfolioHoldingsTool(mock<PortfolioApi>())
     val tradeProposalService = TradeProposalService()
-    val proposeTradesTool = ProposeTradesTool(tradeProposalService)
+    val proposeTradesTool = ProposeTradesTool(tradeProposalService, org.dpp.tradelab.agent.service.RebalanceProposalService())
     val executeTradesTool = ExecuteTradesTool(tradeProposalService, mock<StockTradingApi>())
     val persistentSessionService = PersistentSessionService(
         mock<AgentSessionRepository>(),
