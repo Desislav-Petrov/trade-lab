@@ -115,7 +115,8 @@ class TargetAllocationServiceTest : FunSpec({
     test("validateCanonical_invalidWeightsAndTickers_rejects") {
         listOf(
             emptyList<TargetWeight>(), listOf(TargetWeight("", number("1"))),
-            listOf(TargetWeight("A", number("0"))), listOf(TargetWeight("A", number("1.1")))
+            listOf(TargetWeight("A", number("0"))), listOf(TargetWeight("A", number("1.1"))),
+            listOf(TargetWeight("a", number("1"))), listOf(TargetWeight(" A ", number("1")))
         ).forEach {
             shouldThrow<InvalidTargetAllocationException> { service.validateCanonical(it) }.violation shouldBe Violation.INCOMPLETE_ALLOCATION
         }

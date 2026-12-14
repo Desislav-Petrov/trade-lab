@@ -54,9 +54,10 @@ class TargetAllocationService(
 
     fun validateCanonical(targetAllocation: List<TargetWeight>) {
         if (targetAllocation.isEmpty() || targetAllocation.any {
-                it.ticker.isBlank() || it.weight <= BigDecimal.ZERO || it.weight > BigDecimal.ONE
+                it.ticker.isBlank() || it.ticker != it.ticker.trim().uppercase(Locale.ROOT) ||
+                    it.weight <= BigDecimal.ZERO || it.weight > BigDecimal.ONE
             }) {
-            throw InvalidTargetAllocationException(Violation.INCOMPLETE_ALLOCATION, "Provide a ticker and a valid positive weight for each allocation.")
+            throw InvalidTargetAllocationException(Violation.INCOMPLETE_ALLOCATION, "Provide canonical tickers and a valid positive weight for each allocation.")
         }
         checkTickers(targetAllocation.map { it.ticker })
         if (targetAllocation.sumOf { it.weight }.compareTo(BigDecimal.ONE) != 0) {
