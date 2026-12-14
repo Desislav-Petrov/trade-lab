@@ -42,10 +42,12 @@ class RebalancePlanningService(
         val portfolioView = portfolio.getHoldings(accountId, userId)
         val holdings = portfolioView.holdings.filter { it.quantity > BigDecimal.ZERO }
             .map { Holding(it.ticker, it.quantity, it.currentPrice) }
+        val unpricedHoldings = holdings.filter { it.price <= BigDecimal.ZERO }.map { it.ticker }
+        if (unpricedHoldings.isNotEmpty()) throw RebalancePriceUnavailableException(unpricedHoldings)
         val heldTickers = holdings.map { it.ticker }.toSet()
         val unheldTickers = targetAllocation.map { it.ticker }.filterNot { it in heldTickers }
         val prices = if (unheldTickers.isEmpty()) emptyMap() else marketData.getPrices(unheldTickers)
-        val missing = unheldTickers.filterNot { it in prices }
+        val missing = unheldTickers.filter { ticker -> prices[ticker]?.let { it > BigDecimal.ZERO } != true }
         if (missing.isNotEmpty()) throw RebalancePriceUnavailableException(missing)
         val calculation = try {
             calculator.calculate(holdings, portfolioView.cash.balance, targetAllocation, prices, cashTreatment)

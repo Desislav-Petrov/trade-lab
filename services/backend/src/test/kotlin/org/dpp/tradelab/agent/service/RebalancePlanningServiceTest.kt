@@ -111,6 +111,21 @@ class RebalancePlanningServiceTest : FunSpec({
         plans.getProposal(state)?.status shouldBe RebalanceStatus.AWAITING_APPROVAL
     }
 
+    test("plan_nonPositivePrices_preservePendingProposal") {
+        createPending()
+        for (price in listOf(BigDecimal.ZERO, BigDecimal("-1"))) {
+            whenever(portfolio.getHoldings(accountId, userId)).thenReturn(view(holding.copy(currentPrice = price)))
+            shouldThrow<RebalancePriceUnavailableException> { plan() }.tickers shouldBe listOf("A")
+            plans.getProposal(state)?.status shouldBe RebalanceStatus.AWAITING_APPROVAL
+        }
+        whenever(portfolio.getHoldings(accountId, userId)).thenReturn(view(holding))
+        for (price in listOf(BigDecimal.ZERO, BigDecimal("-1"))) {
+            whenever(market.getPrices(listOf("B"))).thenReturn(mapOf("B" to price))
+            shouldThrow<RebalancePriceUnavailableException> { plan() }.tickers shouldBe listOf("B")
+            plans.getProposal(state)?.status shouldBe RebalanceStatus.AWAITING_APPROVAL
+        }
+    }
+
     test("plan_portfolioErrors_propagateWithoutSuperseding") {
         createPending()
         listOf(
